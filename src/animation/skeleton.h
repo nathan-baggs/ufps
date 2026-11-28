@@ -33,6 +33,11 @@ class Skeleton
     Skeleton(std::string_view name, std::span<Node> nodes, StringMap<Animation> animations) //
         post(validate());
 
+    Skeleton(const Skeleton &) = delete;
+    auto operator=(const Skeleton &) -> Skeleton & = delete;
+    Skeleton(Skeleton &&) = default;
+    auto operator=(Skeleton &&) -> Skeleton & = default;
+
     auto name() const -> std::string_view;
 
     auto node(std::size_t index) const -> const Node & //

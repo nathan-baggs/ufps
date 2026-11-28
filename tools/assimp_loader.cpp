@@ -279,10 +279,10 @@ auto load_model(ufps::DataBufferView model_data) -> std::tuple<std::string, std:
         auto weights = std::vector<std::array<ufps::Weight, 4zu>>(std::ranges::size(positions));
 
         auto skeleton = std::optional<ufps::Skeleton>{};
-        if (const auto skeleton_data = load_skeleton(scene, mesh, mesh->mName.C_Str()); skeleton_data)
+        if (auto skeleton_data = load_skeleton(scene, mesh, mesh->mName.C_Str()); skeleton_data)
         {
-            const auto &[loaded_skeleton, vertex_bone_map] = *skeleton_data;
-            skeleton = std::move(loaded_skeleton);
+            auto &[loaded_skeleton, vertex_bone_map] = *skeleton_data;
+            skeleton.emplace(std::move(loaded_skeleton));
 
             for (const auto &[vertex_index, bone_weights] : vertex_bone_map)
             {
@@ -309,5 +309,5 @@ auto load_model(ufps::DataBufferView model_data) -> std::tuple<std::string, std:
         });
     }
 
-    return {loaded_meshes.front()->mName.C_Str(), models};
+    return {loaded_meshes.front()->mName.C_Str(), std::move(models)};
 }
