@@ -31,8 +31,7 @@ class Animation
 
     auto name() const -> std::string_view;
 
-    auto keyframes(std::string_view name) const -> std::span<const Keyframe> //
-        pre(keyframe_data_.contains(name));
+    auto keyframes(std::string_view name) const -> std::span<const Keyframe>;
 
     auto node_names() const -> std::span<const std::string_view>;
 

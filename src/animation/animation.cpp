@@ -1,4 +1,5 @@
 #include "animation/animation.h"
+#include "animation/keyframe.h"
 
 #include <ranges>
 #include <span>
@@ -33,7 +34,7 @@ auto Animation::name() const -> std::string_view
 auto Animation::keyframes(std::string_view name) const -> std::span<const Keyframe>
 {
     auto keyframes = keyframe_data_.find(name);
-    return keyframes->second;
+    return keyframes == std::ranges::cend(keyframe_data_) ? std::span<const Keyframe>{} : keyframes->second;
 }
 
 auto Animation::node_names() const -> std::span<const std::string_view>
