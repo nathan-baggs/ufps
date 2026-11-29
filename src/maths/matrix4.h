@@ -22,126 +22,21 @@ class Matrix4
     {
     };
 
-    constexpr Matrix4()
-        : elements_({
-              1.0f,
-              0.0f,
-              0.0f,
-              0.0f,
-              0.0f,
-              1.0f,
-              0.0f,
-              0.0f,
-              0.0f,
-              0.0f,
-              1.0f,
-              0.0f,
-              0.0f,
-              0.0f,
-              0.0f,
-              1.0f,
-          })
-    {
-    }
+    constexpr Matrix4();
 
-    explicit constexpr Matrix4(std::initializer_list<float> il)
-        : Matrix4{std::span<const float>{std::move(il)}}
-    {
-    }
+    explicit constexpr Matrix4(std::initializer_list<float> il);
 
-    explicit constexpr Matrix4(const std::array<float, 16u> &elements)
-        : Matrix4{std::span<const float>{elements}}
-    {
-    }
+    explicit constexpr Matrix4(const std::array<float, 16u> &elements);
 
-    explicit constexpr Matrix4(std::span<const float> elements)
-        : Matrix4{}
-    {
-        ensure(elements.size() == 16u, "not enough elements");
-        std::ranges::copy(elements, std::ranges::begin(elements_));
-    }
+    explicit constexpr Matrix4(std::span<const float> elements);
 
-    explicit constexpr Matrix4(const Vector3 &translation)
-        : elements_({
-              1.0f,
-              0.0f,
-              0.0f,
-              0.0f,
-              0.0f,
-              1.0f,
-              0.0f,
-              0.0f,
-              0.0f,
-              0.0f,
-              1.0f,
-              0.0f,
-              translation.x,
-              translation.y,
-              translation.z,
-              1.0f,
-          })
-    {
-    }
+    explicit constexpr Matrix4(const Vector3 &translation);
 
-    constexpr Matrix4(const Vector3 &scale, Scale)
-        : elements_({
-              scale.x,
-              0.0f,
-              0.0f,
-              0.0f,
-              0.0f,
-              scale.y,
-              0.0f,
-              0.0f,
-              0.0f,
-              0.0f,
-              scale.z,
-              0.0f,
-              0.0f,
-              0.0f,
-              0.0f,
-              1.0f,
-          })
-    {
-    }
+    constexpr Matrix4(const Vector3 &scale, Scale);
 
-    constexpr Matrix4(const Quaternion &rotation)
-        : Matrix4{}
-    {
-        elements_[0] = 1.0f - 2.0f * rotation.y * rotation.y - 2.0f * rotation.z * rotation.z;
-        elements_[1] = 2.0f * rotation.x * rotation.y + 2.0f * rotation.z * rotation.w;
-        elements_[2] = 2.0f * rotation.x * rotation.z - 2.0f * rotation.y * rotation.w;
+    constexpr Matrix4(const Quaternion &rotation);
 
-        elements_[4] = 2.0f * rotation.x * rotation.y - 2.0f * rotation.z * rotation.w;
-        elements_[5] = 1.0f - 2.0f * rotation.x * rotation.x - 2.0f * rotation.z * rotation.z;
-        elements_[6] = 2.0f * rotation.y * rotation.z + 2.0f * rotation.x * rotation.w;
-
-        elements_[8] = 2.0f * rotation.x * rotation.z + 2.0f * rotation.y * rotation.w;
-        elements_[9] = 2.0f * rotation.y * rotation.z - 2.0f * rotation.x * rotation.w;
-        elements_[10] = 1.0f - 2.0f * rotation.x * rotation.x - 2.0f * rotation.y * rotation.y;
-    }
-
-    constexpr Matrix4(const Vector3 &translation, const Vector3 &scale)
-        : elements_({
-              scale.x,
-              0.0f,
-              0.0f,
-              0.0f,
-              0.0f,
-              scale.y,
-              0.0f,
-              0.0f,
-              0.0f,
-              0.0f,
-              scale.z,
-              0.0f,
-              translation.x,
-              translation.y,
-              translation.z,
-              1.0f,
-          })
-    {
-    }
+    constexpr Matrix4(const Vector3 &translation, const Vector3 &scale);
 
     static constexpr auto look_at(const Vector3 &eye, const Vector3 &look_at, const Vector3 &up) -> Matrix4;
 
@@ -179,6 +74,127 @@ class Matrix4
   private:
     std::array<float, 16u> elements_;
 };
+
+constexpr Matrix4::Matrix4()
+    : elements_({
+          1.0f,
+          0.0f,
+          0.0f,
+          0.0f,
+          0.0f,
+          1.0f,
+          0.0f,
+          0.0f,
+          0.0f,
+          0.0f,
+          1.0f,
+          0.0f,
+          0.0f,
+          0.0f,
+          0.0f,
+          1.0f,
+      })
+{
+}
+
+constexpr Matrix4::Matrix4(std::initializer_list<float> il)
+    : Matrix4{std::span<const float>{std::move(il)}}
+{
+}
+
+constexpr Matrix4::Matrix4(const std::array<float, 16u> &elements)
+    : Matrix4{std::span<const float>{elements}}
+{
+}
+
+constexpr Matrix4::Matrix4(std::span<const float> elements)
+    : Matrix4{}
+{
+    ensure(elements.size() == 16u, "not enough elements");
+    std::ranges::copy(elements, std::ranges::begin(elements_));
+}
+
+constexpr Matrix4::Matrix4(const Vector3 &translation)
+    : elements_({
+          1.0f,
+          0.0f,
+          0.0f,
+          0.0f,
+          0.0f,
+          1.0f,
+          0.0f,
+          0.0f,
+          0.0f,
+          0.0f,
+          1.0f,
+          0.0f,
+          translation.x,
+          translation.y,
+          translation.z,
+          1.0f,
+      })
+{
+}
+
+constexpr Matrix4::Matrix4(const Vector3 &scale, Scale)
+    : elements_({
+          scale.x,
+          0.0f,
+          0.0f,
+          0.0f,
+          0.0f,
+          scale.y,
+          0.0f,
+          0.0f,
+          0.0f,
+          0.0f,
+          scale.z,
+          0.0f,
+          0.0f,
+          0.0f,
+          0.0f,
+          1.0f,
+      })
+{
+}
+
+constexpr Matrix4::Matrix4(const Quaternion &rotation)
+    : Matrix4{}
+{
+    elements_[0] = 1.0f - 2.0f * rotation.y * rotation.y - 2.0f * rotation.z * rotation.z;
+    elements_[1] = 2.0f * rotation.x * rotation.y + 2.0f * rotation.z * rotation.w;
+    elements_[2] = 2.0f * rotation.x * rotation.z - 2.0f * rotation.y * rotation.w;
+
+    elements_[4] = 2.0f * rotation.x * rotation.y - 2.0f * rotation.z * rotation.w;
+    elements_[5] = 1.0f - 2.0f * rotation.x * rotation.x - 2.0f * rotation.z * rotation.z;
+    elements_[6] = 2.0f * rotation.y * rotation.z + 2.0f * rotation.x * rotation.w;
+
+    elements_[8] = 2.0f * rotation.x * rotation.z + 2.0f * rotation.y * rotation.w;
+    elements_[9] = 2.0f * rotation.y * rotation.z - 2.0f * rotation.x * rotation.w;
+    elements_[10] = 1.0f - 2.0f * rotation.x * rotation.x - 2.0f * rotation.y * rotation.y;
+}
+
+constexpr Matrix4::Matrix4(const Vector3 &translation, const Vector3 &scale)
+    : elements_({
+          scale.x,
+          0.0f,
+          0.0f,
+          0.0f,
+          0.0f,
+          scale.y,
+          0.0f,
+          0.0f,
+          0.0f,
+          0.0f,
+          scale.z,
+          0.0f,
+          translation.x,
+          translation.y,
+          translation.z,
+          1.0f,
+      })
+{
+}
 
 constexpr auto operator*=(Matrix4 &m1, const Matrix4 &m2) -> Matrix4 &
 {
