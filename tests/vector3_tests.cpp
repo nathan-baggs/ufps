@@ -35,6 +35,12 @@ TEST(vector3, all_components_ctor)
     ASSERT_EQ(v.z, 3.3f);
 }
 
+TEST(vector3, length)
+{
+    const auto v = ufps::Vector3{2.0f, 10.0f, 11.0f};
+    ASSERT_EQ(v.length(), 15.0f);
+}
+
 TEST(vector3, normalise)
 {
     const auto length = std::sqrt(50.0f);
@@ -49,12 +55,36 @@ TEST(vector3, normalise)
     ASSERT_TRUE(n.is_normalised());
 }
 
+TEST(vector3, is_zero)
+{
+    const auto v1 = ufps::Vector3{};
+    const auto v2 = ufps::Vector3{1.0f, 2.0f, 3.0f};
+
+    ASSERT_TRUE(v1.is_zero());
+    ASSERT_FALSE(v2.is_zero());
+}
+
 TEST(vector3, cross)
 {
     const auto v1 = ufps::Vector3{1.0f, 2.0f, 3.0f};
     const auto v2 = ufps::Vector3{4.0f, 5.0f, 6.0f};
 
     ASSERT_EQ(ufps::Vector3::cross(v1, v2), ufps::Vector3(-3.0f, 6.0f, -3.0f));
+}
+
+TEST(vector3, dot)
+{
+    const auto v1 = ufps::Vector3{2.0f, 3.0f, 4.0f};
+    const auto v2 = ufps::Vector3{3.0f, 4.0f, 5.0f};
+    ASSERT_EQ(ufps::Vector3::dot(v1, v2), 38.0f);
+}
+
+TEST(vector3, distance)
+{
+    const auto v1 = ufps::Vector3{3.0f, 11.0f, 12.0f};
+    const auto v2 = ufps::Vector3{1.0f};
+    ASSERT_EQ(ufps::Vector3::distance(v1, v2), 15.0f);
+    ASSERT_EQ(ufps::Vector3::distance(v2, v1), 15.0f);
 }
 
 TEST(vector3, addition)
@@ -103,6 +133,22 @@ TEST(vector3, multiplication_assignment)
     v *= ufps::Vector3{4.0f, 5.0f, 6.0f};
 
     ASSERT_EQ(v, ufps::Vector3(8.0f, 50.0f, 72.0f));
+}
+
+TEST(vector3, division)
+{
+    const auto v1 = ufps::Vector3{2.0f, 10.0f, 12.0f};
+    const auto v2 = ufps::Vector3{4.0f, 5.0f, 6.0f};
+
+    ASSERT_EQ(v1 / v2, ufps::Vector3(0.5f, 2.0f, 2.0f));
+}
+
+TEST(vector3, division_assignment)
+{
+    auto v = ufps::Vector3{2.0f, 10.0f, 12.0f};
+    v /= ufps::Vector3{4.0f, 5.0f, 6.0f};
+
+    ASSERT_EQ(v, ufps::Vector3(0.5f, 2.0f, 2.0f));
 }
 
 TEST(vector3, negate)
