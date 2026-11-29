@@ -4,6 +4,8 @@
 
 #include <gtest/gtest.h>
 
+#include "core/sparse_set.h"
+#include "maths/bounded_number.h"
 #include "serialisation/yaml_serialiser.h"
 
 struct Simple
@@ -63,6 +65,17 @@ struct FruitStruct
     auto operator==(const FruitStruct &) const -> bool = default;
 };
 
+struct BoundedStruct
+{
+    ufps::BoundedFloat<0.0f, 10.0f> num;
+    auto operator==(const BoundedStruct &) const -> bool = default;
+};
+
+struct SparseStruct
+{
+    ufps::SparseSet<int> s;
+};
+
 TEST(yaml_serialisation, simple_struct)
 {
     const auto result = ufps::yaml::serialise(Simple{.a = 12});
@@ -70,7 +83,8 @@ TEST(yaml_serialisation, simple_struct)
         R"(Simple:
   a: 12)";
 
-    ASSERT_EQ(result, expected);
+    ASSERT_TRUE(result);
+    ASSERT_EQ(*result, expected);
 }
 
 TEST(yaml_serialisation, multi_member_struct)
@@ -89,7 +103,8 @@ TEST(yaml_serialisation, multi_member_struct)
   c: hello world
   d: true)";
 
-    ASSERT_EQ(result, expected);
+    ASSERT_TRUE(result);
+    ASSERT_EQ(*result, expected);
 }
 
 TEST(yaml_serialisation, array_struct)
@@ -105,7 +120,8 @@ TEST(yaml_serialisation, array_struct)
     - 5
     - 7)";
 
-    ASSERT_EQ(result, expected);
+    ASSERT_TRUE(result);
+    ASSERT_EQ(*result, expected);
 }
 
 TEST(yaml_serialisation, array_of_member_struct)
@@ -129,7 +145,8 @@ TEST(yaml_serialisation, array_of_member_struct)
     - Simple:
         a: 30)";
 
-    ASSERT_EQ(result, expected);
+    ASSERT_TRUE(result);
+    ASSERT_EQ(*result, expected);
 }
 
 TEST(yaml_serialisation, map_struct)
@@ -150,7 +167,8 @@ TEST(yaml_serialisation, map_struct)
     3: 3
     1: 1)";
 
-    ASSERT_EQ(result, expected);
+    ASSERT_TRUE(result);
+    ASSERT_EQ(*result, expected);
 }
 
 TEST(yaml_serialisation, nested_struct)
@@ -172,7 +190,8 @@ TEST(yaml_serialisation, nested_struct)
       c: hello world
       d: true)";
 
-    ASSERT_EQ(result, expected);
+    ASSERT_TRUE(result);
+    ASSERT_EQ(*result, expected);
 }
 
 TEST(yaml_serialisation, enum_struct)
@@ -182,7 +201,38 @@ TEST(yaml_serialisation, enum_struct)
         R"(FruitStruct:
   f: APPLE)";
 
-    ASSERT_EQ(result, expected);
+    ASSERT_TRUE(result);
+    ASSERT_EQ(*result, expected);
+}
+
+TEST(yaml_serialisation, bounded_number)
+{
+    const auto result = ufps::yaml::serialise(BoundedStruct{.num = 2.0f});
+    const auto expected =
+        R"(BoundedStruct:
+  num: 2)";
+
+    ASSERT_TRUE(result);
+    ASSERT_EQ(*result, expected);
+}
+
+TEST(yaml_serialisation, sparse_set)
+{
+    auto s = ufps::SparseSet<int>{};
+    s.emplace(1);
+    s.emplace(2);
+    s.emplace(3);
+
+    const auto result = ufps::yaml::serialise(SparseStruct{.s = std::move(s)});
+    const auto expected =
+        R"(SparseStruct:
+  s:
+    - 1
+    - 2
+    - 3)";
+
+    ASSERT_TRUE(result);
+    ASSERT_EQ(*result, expected);
 }
 
 TEST(yaml_deserialisation, simple_struct)
@@ -194,7 +244,8 @@ TEST(yaml_deserialisation, simple_struct)
     const auto result = ufps::yaml::deserialise<Simple>(yaml);
     const auto expected = Simple{.a = 12};
 
-    ASSERT_EQ(result, expected);
+    ASSERT_TRUE(result);
+    ASSERT_EQ(*result, expected);
 }
 
 TEST(yaml_deserialisation, multi_member_struct)
@@ -213,7 +264,8 @@ TEST(yaml_deserialisation, multi_member_struct)
         .d = true,
     };
 
-    ASSERT_EQ(result, expected);
+    ASSERT_TRUE(result);
+    ASSERT_EQ(*result, expected);
 }
 
 TEST(yaml_deserialisation, array_struct)
@@ -230,7 +282,8 @@ TEST(yaml_deserialisation, array_struct)
     const auto result = ufps::yaml::deserialise<Array>(yaml);
     const auto expected = Array{.a = {1, 2, 3, 4, 5, 7}};
 
-    ASSERT_EQ(result, expected);
+    ASSERT_TRUE(result);
+    ASSERT_EQ(*result, expected);
 }
 
 TEST(yaml_deserialisation, array_of_member_struct)
@@ -254,7 +307,8 @@ TEST(yaml_deserialisation, array_of_member_struct)
             },
     };
 
-    ASSERT_EQ(result, expected);
+    ASSERT_TRUE(result);
+    ASSERT_EQ(*result, expected);
 }
 
 TEST(yaml_deserialisation, map_struct)
@@ -275,7 +329,8 @@ TEST(yaml_deserialisation, map_struct)
             },
     };
 
-    ASSERT_EQ(result, expected);
+    ASSERT_TRUE(result);
+    ASSERT_EQ(*result, expected);
 }
 
 TEST(yaml_deserialisation, nested_struct)
@@ -297,7 +352,8 @@ TEST(yaml_deserialisation, nested_struct)
             .d = true,
         }};
 
-    ASSERT_EQ(result, expected);
+    ASSERT_TRUE(result);
+    ASSERT_EQ(*result, expected);
 }
 
 TEST(yaml_deserialisation, enum_struct)
@@ -308,7 +364,37 @@ TEST(yaml_deserialisation, enum_struct)
     const auto result = ufps::yaml::deserialise<FruitStruct>(yaml);
     const auto expected = FruitStruct{.f = Fruit::APPLE};
 
-    ASSERT_EQ(result, expected);
+    ASSERT_TRUE(result);
+    ASSERT_EQ(*result, expected);
+}
+
+TEST(yaml_deserialisation, bounded_number)
+{
+    const auto yaml =
+        R"(BoundedStruct:
+  num: 2)";
+    const auto result = ufps::yaml::deserialise<BoundedStruct>(yaml);
+    const auto expected = BoundedStruct{.num = 2.0f};
+
+    ASSERT_TRUE(result);
+    ASSERT_EQ(*result, expected);
+}
+
+TEST(yaml_deserialisation, sparse_set)
+{
+    const auto yaml =
+        R"(SparseStruct:
+  s:
+    - 1
+    - 2
+    - 3)";
+    const auto result = ufps::yaml::deserialise<SparseStruct>(yaml);
+
+    ASSERT_TRUE(result);
+    ASSERT_EQ(result->s.size(), 3zu);
+    ASSERT_TRUE(std::ranges::contains(result->s.data(), 1));
+    ASSERT_TRUE(std::ranges::contains(result->s.data(), 2));
+    ASSERT_TRUE(std::ranges::contains(result->s.data(), 3));
 }
 
 TEST(yaml_deserialisation, invalid_yaml)
