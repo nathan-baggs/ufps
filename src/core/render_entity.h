@@ -10,6 +10,7 @@
 #include "graphics/mesh_view.h"
 #include "maths/aabb.h"
 #include "maths/matrix4.h"
+#include "maths/quaternion.h"
 
 namespace ufps
 {
@@ -72,6 +73,9 @@ class RenderEntity
     constexpr auto emissive_texture_bindless_handle() const -> std::uint64_t;
     constexpr auto aabb() const -> const AABB &;
     constexpr auto skeleton_handle() const -> SkeletonHandle;
+    constexpr auto play_animation(std::string_view animation_name) -> void //
+        post(current_animation_);
+
     constexpr auto update_bones() -> std::span<const Matrix4>;
 
   private:
@@ -86,6 +90,8 @@ class RenderEntity
     AABB aabb_;
     SkeletonHandle skeleton_handle_;
     std::vector<Matrix4> bone_data_;
+    Animation const *current_animation_;
+    std::size_t current_keyframe_;
 };
 
 constexpr RenderEntity::RenderEntity(
@@ -108,6 +114,8 @@ constexpr RenderEntity::RenderEntity(
     , emissive_texture_bindless_handle_{emissive_texture_bindless_handle}
     , aabb_{impl::calculate_aabb(mesh_view_)}
     , skeleton_handle_{skeleton_handle}
+    , current_animation_{}
+    , current_keyframe_{}
 {
 }
 
@@ -161,6 +169,16 @@ constexpr auto RenderEntity::skeleton_handle() const -> SkeletonHandle
     return skeleton_handle_;
 }
 
+constexpr auto RenderEntity::play_animation(std::string_view animation_name) -> void
+{
+    const auto &[sm] = services<SkeletonManager>();
+
+    const auto skeleton = sm[skeleton_handle_];
+    contract_assert(skeleton);
+
+    current_animation_ = std::addressof(skeleton->animation(animation_name));
+}
+
 constexpr auto RenderEntity::update_bones() -> std::span<const Matrix4>
 {
     if (!skeleton_handle_)
@@ -182,11 +200,27 @@ constexpr auto RenderEntity::update_bones() -> std::span<const Matrix4>
     parent_transforms.front() = skeleton->nodes()[0zu].bind_local;
     bone_data_[0zu] = parent_transforms[0zu] * skeleton->nodes()[0zu].inverse_bind;
 
+    [[maybe_unused]] auto keyframes_total = 1zu;
+
     for (const auto &[index, node] : std::views::enumerate(skeleton->nodes()) | std::views::drop(1zu))
     {
-        parent_transforms[index] = parent_transforms[*node.parent] * node.bind_local;
+        auto animation_transform = node.bind_local;
+
+        if (current_animation_)
+        {
+            const auto keyframes = current_animation_->keyframes(node.name);
+            if (!std::ranges::empty(keyframes))
+            {
+                animation_transform = keyframes[current_keyframe_].transform;
+                keyframes_total = std::ranges::size(keyframes);
+            }
+        }
+
+        parent_transforms[index] = parent_transforms[*node.parent] * animation_transform;
         bone_data_[index] = parent_transforms[index] * node.inverse_bind;
     }
+
+    // current_keyframe_ = (current_keyframe_ + 1zu) % keyframes_total;
 
     return bone_data_;
 }

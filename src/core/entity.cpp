@@ -251,4 +251,17 @@ auto Entity::set_camera(CameraHandle handle) -> void
     camera_ = handle;
 }
 
+auto Entity::play_animation(std::string_view animation_name) -> void
+{
+    log::debug("play_animation: {}", animation_name);
+    const auto &[rem] = services<RenderEntityManager>();
+
+    for (auto handle : render_entities_)
+    {
+        log::debug("setting animation for child");
+        const auto render_entity = rem[handle];
+        render_entity->play_animation(animation_name);
+    }
+}
+
 }
