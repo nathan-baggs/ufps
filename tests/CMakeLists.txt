@@ -3,6 +3,7 @@ include(GoogleTest)
 mark_as_advanced(BUILD_GMOCK BUILD_GTEST gtest_hide_internal_symbols)
 
 add_executable(unit_tests
+  animation_tests.cpp
   auto_release_tests.cpp
   awaitable_manager_tests.cpp
   bounded_number_tests.cpp
