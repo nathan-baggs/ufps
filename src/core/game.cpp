@@ -546,7 +546,13 @@ auto Game::pump_events() -> bool
                         renderer_->set_enabled(debug_mode_);
                         current_actor_ = debug_mode_ ? static_cast<Actor *>(flycam_actor_.get())
                                                      : static_cast<Actor *>(player_actor_.get());
+
                         ufps::service<ufps::CameraHandle>() = current_actor_->camera();
+
+                        auto &cm = service<CameraManager>();
+
+                        cm[flycam_actor_->camera()]->set_transform(cm[player_actor_->camera()]->local_transform());
+                        flycam_actor_->set_transform(player_actor_->transform());
                     }
 
                     input_map_.set(arg);
