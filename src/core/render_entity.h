@@ -1,8 +1,11 @@
 #pragma once
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <ranges>
+#include <span>
+#include <string>
 
 #include "animation/skeleton_manager.h"
 #include "core/service_locator.h"
@@ -77,6 +80,9 @@ class RenderEntity
         post(current_animation_);
 
     constexpr auto update_bones() -> std::span<const Matrix4>;
+    constexpr auto bone_data() const -> std::span<const Matrix4>;
+    constexpr auto current_animation() const -> Animation const *;
+    constexpr auto current_keyframe() const -> std::size_t;
 
   private:
     std::string group_name_;
@@ -225,4 +231,18 @@ constexpr auto RenderEntity::update_bones() -> std::span<const Matrix4>
     return bone_data_;
 }
 
+constexpr auto RenderEntity::bone_data() const -> std::span<const Matrix4>
+{
+    return bone_data_;
+}
+
+constexpr auto RenderEntity::current_animation() const -> Animation const *
+{
+    return current_animation_;
+}
+
+constexpr auto RenderEntity::current_keyframe() const -> std::size_t
+{
+    return current_keyframe_;
+}
 }
