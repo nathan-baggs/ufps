@@ -75,7 +75,7 @@ auto to_native(const ::aiVector3D &v) -> ufps::Vector3
 
 auto to_native_quat(const ::aiQuaternion &v) -> ufps::Quaternion
 {
-    return std::bit_cast<ufps::Quaternion>(v);
+    return {v.x, v.y, v.z, v.w};
 }
 
 auto to_native_mat(const ::aiMatrix4x4 &v) -> ufps::Matrix4
