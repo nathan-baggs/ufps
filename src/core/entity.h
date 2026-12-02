@@ -8,6 +8,7 @@
 
 #include "animation/animation.h"
 #include "core/camera_manager.h"
+#include "core/clock.h"
 #include "core/light_manager.h"
 #include "core/render_entity.h"
 #include "core/render_entity_manager.h"
@@ -99,6 +100,8 @@ class Entity
     auto set_camera(CameraHandle handle) -> void;
 
     auto play_animation(std::string_view animation_name) -> void;
+
+    auto update(Duration delta) -> void;
 
   private:
     auto update_transforms(const Transform &local, const Transform &parent) -> void;

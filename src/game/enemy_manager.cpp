@@ -94,26 +94,11 @@ auto EnemyManager::update(Duration delta) -> void
                     }
 
                     const auto nodes = skeleton->nodes();
-                    auto parent_transforms = std::vector<Matrix4>(std::ranges::size(nodes));
-                    parent_transforms.front() = nodes[0zu].bind_local;
-
-                    const auto *current_animation = render_entity->current_animation();
+                    auto parent_transforms = render_entity->parent_bone_transforms();
 
                     for (const auto &[index, node] : std::views::enumerate(nodes) | std::views::drop(1zu))
                     {
-                        auto animation_transform = node.bind_local;
-
-                        if (current_animation)
-                        {
-                            const auto keyframes = current_animation->keyframes(node.name);
-                            if (!std::ranges::empty(keyframes))
-                            {
-                                animation_transform = keyframes[render_entity->current_keyframe()].transform;
-                            }
-                        }
-
                         const auto &parent = parent_transforms[*node.parent];
-                        parent_transforms[index] = parent * animation_transform;
 
                         const auto end = Transform{model * parent}.position;
                         const auto start = Transform{model * parent_transforms[index]}.position;

@@ -559,7 +559,7 @@ auto Renderer::execute_gbuffer_pass(Scene &scene, EntityType type, bool clear) -
 
                         auto bone_offset = 0u;
 
-                        if (const auto bone_data = sub_entity->update_bones(); !std::ranges::empty(bone_data))
+                        if (const auto bone_data = sub_entity->bone_data(); !std::ranges::empty(bone_data))
                         {
                             bone_offset = current_frame_bone_offset;
                             current_frame_bone_offset += std::ranges::size(bone_data);

@@ -264,4 +264,15 @@ auto Entity::play_animation(std::string_view animation_name) -> void
     }
 }
 
+auto Entity::update(Duration delta) -> void
+{
+    const auto &[rem] = services<RenderEntityManager>();
+
+    for (auto handle : render_entities_)
+    {
+        const auto render_entity = rem[handle];
+        render_entity->update(delta);
+    }
+}
+
 }

@@ -592,7 +592,16 @@ auto Game::pump_events() -> bool
 
 auto Game::update() -> bool
 {
-    const auto &[ps, pm, am, dl] = services<PhysicsSystem, ParticleManager, AudioManager, DebugLayer>();
+    const auto &[em, ps, pm, am, dl] =
+        services<EntityManager, PhysicsSystem, ParticleManager, AudioManager, DebugLayer>();
+
+    for (auto &handle : scene_->all_entities())
+    {
+        const auto entity = em[handle];
+        contract_assert(entity);
+
+        entity->update(delta_);
+    }
 
     current_actor_->update(delta_);
 
