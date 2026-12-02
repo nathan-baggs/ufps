@@ -226,7 +226,7 @@ constexpr auto RenderEntity::update_bones() -> std::span<const Matrix4>
         bone_data_[index] = parent_transforms[index] * node.inverse_bind;
     }
 
-    // current_keyframe_ = (current_keyframe_ + 1zu) % keyframes_total;
+    current_keyframe_ = (current_keyframe_ + 1zu) % keyframes_total;
 
     return bone_data_;
 }
