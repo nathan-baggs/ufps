@@ -64,7 +64,13 @@ constexpr auto AnimationController::update(Duration delta) -> void
         bone_data_[index] = parent_transforms_[index] * node.inverse_bind;
     }
 
-    current_keyframe_ = (current_keyframe_ + 1zu) % keyframes_total;
+    const auto frame_duration = animation_->frame_duration().count();
+
+    while (accumulated_.count() >= frame_duration)
+    {
+        current_keyframe_ = (current_keyframe_ + 1zu) % keyframes_total;
+        accumulated_ -= animation_->frame_duration();
+    }
 }
 
 constexpr auto AnimationController::bone_data() const -> std::span<const Matrix4>
