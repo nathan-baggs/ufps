@@ -280,7 +280,7 @@ auto load_skeleton_manager() -> void
                                  }) |
                              std::ranges::to<ufps::StringMap<std::vector<ufps::Keyframe>>>();
 
-            animations.emplace(name, ufps::Animation{name, std::move(keyframes)});
+            animations.emplace(name, ufps::Animation{name, std::move(keyframes), keyframe_manifest.frame_duration});
         }
 
         sm.insert({name, current_nodes, std::move(animations)});

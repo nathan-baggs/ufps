@@ -4,6 +4,7 @@
 
 #include "animation/animation.h"
 #include "animation/skeleton.h"
+#include "core/clock.h"
 #include "graphics/mesh_view.h"
 #include "maths/quaternion.h"
 #include "maths/vector3.h"
@@ -49,6 +50,7 @@ struct KeyframeManifest
 
 struct AnimationManifest
 {
+    Duration frame_duration;
     StringMap<std::vector<KeyframeManifest>> keyframes;
 };
 

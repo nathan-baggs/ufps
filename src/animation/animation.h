@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "animation/keyframe.h"
+#include "core/clock.h"
 #include "utils/string_map.h"
 
 namespace ufps
@@ -26,7 +27,8 @@ class Animation
   public:
     using KeyframeData = StringMap<std::vector<Keyframe>>;
 
-    Animation(std::string name, KeyframeData keyframe_data) //
+    Animation(std::string name, KeyframeData keyframe_data, Duration frame_duration) //
+        pre(frame_duration.count() > 0)                                              //
         pre(impl::all_keyframes_equal_length(keyframe_data));
 
     auto name() const -> std::string_view;
@@ -35,9 +37,12 @@ class Animation
 
     auto node_names() const -> std::span<const std::string_view>;
 
+    auto frame_duration() const -> Duration;
+
   private:
     std::string name_;
     StringMap<std::vector<Keyframe>> keyframe_data_;
     std::vector<std::string_view> node_names_;
+    Duration frame_duration_;
 };
 }

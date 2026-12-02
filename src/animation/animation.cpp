@@ -1,5 +1,6 @@
 #include "animation/animation.h"
 #include "animation/keyframe.h"
+#include "core/clock.h"
 
 #include <ranges>
 #include <span>
@@ -19,10 +20,11 @@ auto extract_node_names(const auto &keyframe_data) -> std::vector<std::string_vi
 }
 namespace ufps
 {
-Animation::Animation(std::string name, KeyframeData keyframe_data)
+Animation::Animation(std::string name, KeyframeData keyframe_data, Duration frame_duration)
     : name_{std::move(name)}
     , keyframe_data_{std::move(keyframe_data)}
     , node_names_{extract_node_names(keyframe_data_)}
+    , frame_duration_{frame_duration}
 {
 }
 
@@ -40,6 +42,11 @@ auto Animation::keyframes(std::string_view name) const -> std::span<const Keyfra
 auto Animation::node_names() const -> std::span<const std::string_view>
 {
     return node_names_;
+}
+
+auto Animation::frame_duration() const -> Duration
+{
+    return frame_duration_;
 }
 
 }
