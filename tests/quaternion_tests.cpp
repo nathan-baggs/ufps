@@ -63,6 +63,15 @@ TEST(quaternion, axis_angle_ctor)
     expect_vector_near(rotate(q, {1.0f, 0.0f, 0.0f}), {0.0f, 1.0f, 0.0f});
 }
 
+TEST(quaternion, rotate_vector)
+{
+    const auto rotation = ufps::Quaternion{{0.0f, 0.0f, 1.0f}, pi / 2.0f};
+    const auto vector = ufps::Vector3{2.0f, 3.0f, 4.0f};
+
+    expect_vector_near(ufps::Quaternion::rotate(rotation, vector), {-3.0f, 2.0f, 4.0f});
+    expect_vector_near(ufps::Quaternion::rotate(ufps::Quaternion{}, vector), vector);
+}
+
 TEST(quaternion, vector_to_vector_ctor)
 {
     const auto from = ufps::Vector3::normalise({1.0f, 2.0f, 3.0f});

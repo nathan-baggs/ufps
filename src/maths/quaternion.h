@@ -27,12 +27,15 @@ class Quaternion
 
     constexpr auto is_normalised() const -> bool;
 
-    constexpr auto slerp(float t, const Quaternion &q1, const Quaternion &q2) -> Quaternion //
-        pre(t >= 0.0f)                                                                      //
-        pre(q1.is_normalised())                                                             //
+    static constexpr auto slerp(float t, const Quaternion &q1, const Quaternion &q2) -> Quaternion //
+        pre(t >= 0.0f)                                                                             //
+        pre(q1.is_normalised())                                                                    //
         pre(q2.is_normalised());
 
-    constexpr auto dot(const Quaternion &q1, const Quaternion &q2) -> float;
+    static constexpr auto rotate(const Quaternion &q, const Vector3 &v) -> Vector3 //
+        pre(q.is_normalised());
+
+    static constexpr auto dot(const Quaternion &q1, const Quaternion &q2) -> float;
 
     constexpr auto operator==(const Quaternion &) const -> bool = default;
 
@@ -192,6 +195,13 @@ constexpr auto Quaternion::slerp(float t, const Quaternion &q1, const Quaternion
     }
 
     return ((std::sin((1.0f - t) * theta) / std::sin(theta)) * q1) + ((std::sin(t * theta) / std::sin(theta)) * q);
+}
+
+constexpr auto Quaternion::rotate(const Quaternion &q, const Vector3 &v) -> Vector3
+{
+    const auto u = Vector3{q.x, q.y, q.z};
+
+    return v + (2.0f * q.w * Vector3::cross(u, v)) + 2.0f * (Vector3::cross(u, Vector3::cross(u, v)));
 }
 
 constexpr Quaternion::Quaternion(float yaw, float pitch, float roll)
