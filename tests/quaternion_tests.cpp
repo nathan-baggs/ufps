@@ -107,6 +107,68 @@ TEST(quaternion, normalise)
     expect_quaternion_near(q, {1.0f / length, 2.0f / length, 3.0f / length, 4.0f / length});
 }
 
+TEST(quaternion, slerp_interpolates_rotation)
+{
+    auto interpolator = ufps::Quaternion{};
+    const auto start = ufps::Quaternion{};
+    const auto end = ufps::Quaternion{{0.0f, 0.0f, 1.0f}, pi / 2.0f};
+    const auto halfway = interpolator.slerp(0.5f, start, end);
+
+    expect_quaternion_near(halfway, {0.0f, 0.0f, std::sin(pi / 8.0f), std::cos(pi / 8.0f)});
+    expect_quaternion_near(interpolator.slerp(0.0f, start, end), start);
+    expect_quaternion_near(interpolator.slerp(1.0f, start, end), end);
+}
+
+TEST(quaternion, slerp_uses_shortest_path_for_opposite_representations)
+{
+    auto interpolator = ufps::Quaternion{};
+    const auto start = ufps::Quaternion{};
+    const auto end = -start;
+
+    expect_quaternion_near(interpolator.slerp(0.5f, start, end), start);
+}
+
+TEST(quaternion, slerp_handles_nearly_equal_rotations)
+{
+    auto interpolator = ufps::Quaternion{};
+    const auto start = ufps::Quaternion{};
+    const auto end = ufps::Quaternion{{0.0f, 0.0f, 1.0f}, 0.001f};
+    const auto halfway = interpolator.slerp(0.5f, start, end);
+
+    expect_quaternion_near(halfway, ufps::Quaternion{{0.0f, 0.0f, 1.0f}, 0.0005f});
+    EXPECT_NEAR(interpolator.dot(halfway, halfway), 1.0f, 1.0e-6f);
+}
+
+TEST(quaternion, slerp_uses_shortest_path_for_negative_dot)
+{
+    auto interpolator = ufps::Quaternion{};
+    const auto start = ufps::Quaternion{};
+    const auto end = -ufps::Quaternion{{0.0f, 0.0f, 1.0f}, pi / 2.0f};
+
+    expect_quaternion_near(interpolator.slerp(0.5f, start, end), {0.0f, 0.0f, std::sin(pi / 8.0f), std::cos(pi / 8.0f)});
+}
+
+TEST(quaternion, slerp_clamps_t)
+{
+    auto interpolator = ufps::Quaternion{};
+    const auto start = ufps::Quaternion{};
+    const auto end = ufps::Quaternion{{0.0f, 0.0f, 1.0f}, pi / 2.0f};
+
+    expect_quaternion_near(interpolator.slerp(2.0f, start, end), end);
+}
+
+TEST(quaternion, slerp_clamps_dot_product_for_rounding_error)
+{
+    auto interpolator = ufps::Quaternion{};
+    const auto q = ufps::Quaternion{0.0f, 0.0f, 0.0f, 1.00004f};
+
+    ASSERT_TRUE(q.is_normalised());
+    const auto result = interpolator.slerp(0.5f, q, q);
+
+    EXPECT_TRUE(std::isfinite(result.w));
+    expect_quaternion_near(result, q);
+}
+
 TEST(quaternion, multiply)
 {
     const auto rotate_x = ufps::Quaternion{{1.0f, 0.0f, 0.0f}, pi / 2.0f};

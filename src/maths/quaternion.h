@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <contracts>
 #include <format>
 #include <string>
@@ -23,6 +24,15 @@ class Quaternion
     constexpr Quaternion(float yaw, float pitch, float roll);
 
     static constexpr auto normalise(const Quaternion &q) -> Quaternion;
+
+    constexpr auto is_normalised() const -> bool;
+
+    constexpr auto slerp(float t, const Quaternion &q1, const Quaternion &q2) -> Quaternion //
+        pre(t >= 0.0f)                                                                      //
+        pre(q1.is_normalised())                                                             //
+        pre(q2.is_normalised());
+
+    constexpr auto dot(const Quaternion &q1, const Quaternion &q2) -> float;
 
     constexpr auto operator==(const Quaternion &) const -> bool = default;
 
@@ -92,6 +102,19 @@ constexpr auto Quaternion::normalise(const Quaternion &q) -> Quaternion
     return {q.x / det, q.y / det, q.z / det, q.w / det};
 }
 
+constexpr auto Quaternion::is_normalised() const -> bool
+{
+    static constexpr auto epsilon = 1e-4f;
+    const auto squared_magnitude = std::pow(x, 2.0f) + std::pow(y, 2.0f) + std::pow(z, 2.0f) + std::pow(w, 2.0f);
+
+    return std::abs(squared_magnitude - 1.0f) < epsilon;
+}
+
+constexpr auto Quaternion::dot(const Quaternion &q1, const Quaternion &q2) -> float
+{
+    return q1.x * q2.x + q1.y * q2.y + q1.z * q2.z + q1.w * q2.w;
+}
+
 constexpr auto operator*(const Quaternion &a, const Quaternion &b) -> Quaternion
 {
     // thanks Harrand!
@@ -106,6 +129,69 @@ constexpr auto operator*=(Quaternion &a, const Quaternion &b) -> Quaternion &
 {
     a = a * b;
     return a;
+}
+
+constexpr auto operator*(const Quaternion &q, float s) -> Quaternion
+{
+    return {q.x * s, q.y * s, q.z * s, q.w * s};
+}
+
+constexpr auto operator*=(Quaternion &q, float s) -> Quaternion &
+{
+    q = q * s;
+    return q;
+}
+
+constexpr auto operator*(float s, const Quaternion &q) -> Quaternion
+{
+    return {q.x * s, q.y * s, q.z * s, q.w * s};
+}
+
+constexpr auto operator*=(float s, Quaternion &q) -> Quaternion &
+{
+    q = q * s;
+    return q;
+}
+
+constexpr auto operator+(const Quaternion &a, const Quaternion &b) -> Quaternion
+{
+    return {a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w};
+}
+
+constexpr auto operator+=(Quaternion &a, const Quaternion &b) -> Quaternion &
+{
+    a = a + b;
+    return a;
+}
+
+constexpr auto operator-(const Quaternion &q) -> Quaternion
+{
+    return {-q.x, -q.y, -q.z, -q.w};
+}
+
+constexpr auto Quaternion::slerp(float t, const Quaternion &q1, const Quaternion &q2) -> Quaternion
+{
+    t = std::clamp(t, 0.0f, 1.0f);
+
+    auto q = q2;
+    auto d = std::clamp(dot(q1, q), -1.0f, 1.0f);
+
+    if (d < 0.0f)
+    {
+        q = -q;
+        d = -d;
+    }
+
+    const auto theta = std::acos(d);
+
+    static constexpr auto epsilon = 0.001f;
+
+    if (std::abs(theta) < epsilon)
+    {
+        return {std::lerp(q1.x, q.x, t), std::lerp(q1.y, q.y, t), std::lerp(q1.z, q.z, t), std::lerp(q1.w, q.w, t)};
+    }
+
+    return ((std::sin((1.0f - t) * theta) / std::sin(theta)) * q1) + ((std::sin(t * theta) / std::sin(theta)) * q);
 }
 
 constexpr Quaternion::Quaternion(float yaw, float pitch, float roll)
