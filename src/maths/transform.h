@@ -20,6 +20,9 @@ class Transform
 
     constexpr Transform(const Matrix4 &transform);
 
+    static constexpr auto interpolate(float t, const Transform &a, const Transform &b) -> Transform //
+        pre(t >= 0.0f);
+
     constexpr operator Matrix4() const;
 
     constexpr auto operator==(const Transform &) const -> bool = default;
@@ -116,19 +119,37 @@ constexpr Transform::Transform(const Matrix4 &transform)
     }
 }
 
+constexpr auto Transform::interpolate(float t, const Transform &a, const Transform &b) -> Transform
+{
+    t = std::clamp(t, 0.0f, 1.0f);
+
+    return {
+        Vector3::lerp(t, a.position, b.position),
+        Vector3::lerp(t, a.scale, b.scale),
+        Quaternion::slerp(t, a.rotation, b.rotation)};
+}
+
 constexpr Transform::operator Matrix4() const
 {
     return Matrix4{position} * Matrix4{rotation} * Matrix4{scale, Matrix4::Scale{}};
 }
 
+constexpr auto operator*=(Transform &a, const Transform &b) -> Transform &
+{
+    a.position += Quaternion::rotate(a.rotation, a.scale * b.position);
+    a.scale *= b.scale;
+    a.rotation *= b.rotation;
+    return a;
+}
+
 constexpr auto operator*(const Transform &a, const Transform &b) -> Transform
 {
-    return {Matrix4{a} * Matrix4{b}};
+    auto tmp = a;
+    return tmp *= b;
 }
 
 inline auto to_string(const Transform &transform) -> std::string
 {
     return std::format("pos:{}, scale:{}, rot:{}", transform.position, transform.scale, transform.rotation);
 }
-
 };
