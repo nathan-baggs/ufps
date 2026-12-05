@@ -1,0 +1,106 @@
+#include <array>
+#include <numbers>
+
+#include <gtest/gtest.h>
+
+#include "maths/transform.h"
+#include "maths/vector4.h"
+
+namespace
+{
+
+constexpr auto pi = std::numbers::pi_v<float>;
+
+void expect_vector_near(const ufps::Vector3 &actual, const ufps::Vector3 &expected, float tolerance = 1.0e-5f)
+{
+    EXPECT_NEAR(actual.x, expected.x, tolerance);
+    EXPECT_NEAR(actual.y, expected.y, tolerance);
+    EXPECT_NEAR(actual.z, expected.z, tolerance);
+}
+
+void expect_matrix_near(const ufps::Matrix4 &actual, const ufps::Matrix4 &expected, float tolerance = 1.0e-5f)
+{
+    const auto actual_data = actual.data();
+    const auto expected_data = expected.data();
+
+    for (auto i = 0u; i < actual_data.size(); ++i)
+    {
+        EXPECT_NEAR(actual_data[i], expected_data[i], tolerance);
+    }
+}
+
+}
+
+TEST(transform, default_ctor)
+{
+    const auto transform = ufps::Transform{};
+
+    EXPECT_EQ(transform.position, ufps::Vector3{});
+    EXPECT_EQ(transform.scale, ufps::Vector3{1.0f});
+    EXPECT_EQ(transform.rotation, ufps::Quaternion{});
+}
+
+TEST(transform, value_ctor)
+{
+    const auto position = ufps::Vector3{1.0f, 2.0f, 3.0f};
+    const auto scale = ufps::Vector3{2.0f, 3.0f, 4.0f};
+    const auto rotation = ufps::Quaternion{{0.0f, 0.0f, 1.0f}, pi / 2.0f};
+    const auto transform = ufps::Transform{position, scale, rotation};
+
+    EXPECT_EQ(transform.position, position);
+    EXPECT_EQ(transform.scale, scale);
+    EXPECT_EQ(transform.rotation, rotation);
+}
+
+TEST(transform, converts_to_matrix_and_transforms_points)
+{
+    const auto transform = ufps::Transform{
+        {1.0f, 2.0f, 3.0f}, {2.0f, 3.0f, 4.0f}, ufps::Quaternion{{0.0f, 0.0f, 1.0f}, pi / 2.0f}};
+
+    const auto result = ufps::Matrix4{transform} * ufps::Vector4{1.0f, 0.0f, 0.0f, 1.0f};
+
+    EXPECT_NEAR(result.x, 1.0f, 1.0e-5f);
+    EXPECT_NEAR(result.y, 4.0f, 1.0e-5f);
+    EXPECT_NEAR(result.z, 3.0f, 1.0e-5f);
+    EXPECT_NEAR(result.w, 1.0f, 1.0e-5f);
+}
+
+TEST(transform, matrix_ctor_round_trips_translation_scale_and_rotation)
+{
+    const auto original = ufps::Transform{
+        {1.0f, -2.0f, 3.0f}, {2.0f, 3.0f, 4.0f}, ufps::Quaternion{{1.0f, 2.0f, 3.0f}, 1.1f}};
+    const auto matrix = ufps::Matrix4{original};
+    const auto result = ufps::Transform{matrix};
+
+    expect_vector_near(result.position, original.position);
+    expect_vector_near(result.scale, original.scale);
+    expect_matrix_near(ufps::Matrix4{result}, matrix);
+}
+
+TEST(transform, matrix_ctor_handles_half_turns_about_each_axis)
+{
+    const auto axes = std::array<ufps::Vector3, 3>{
+        ufps::Vector3{1.0f, 0.0f, 0.0f}, ufps::Vector3{0.0f, 1.0f, 0.0f}, ufps::Vector3{0.0f, 0.0f, 1.0f}};
+
+    for (const auto &axis : axes)
+    {
+        const auto original = ufps::Transform{{1.0f, 2.0f, 3.0f}, {2.0f, 3.0f, 4.0f}, ufps::Quaternion{axis, pi}};
+        const auto matrix = ufps::Matrix4{original};
+        const auto result = ufps::Transform{matrix};
+
+        expect_vector_near(result.position, original.position);
+        expect_vector_near(result.scale, original.scale);
+        expect_matrix_near(ufps::Matrix4{result}, matrix);
+    }
+}
+
+TEST(transform, multiply_composes_parent_and_local_transforms)
+{
+    const auto parent = ufps::Transform{{}, {1.0f}, ufps::Quaternion{{0.0f, 0.0f, 1.0f}, pi / 2.0f}};
+    const auto local = ufps::Transform{{1.0f, 0.0f, 0.0f}, {1.0f}, {}};
+    const auto world = parent * local;
+
+    expect_vector_near(world.position, {0.0f, 1.0f, 0.0f});
+    expect_vector_near(world.scale, {1.0f});
+    expect_matrix_near(ufps::Matrix4{world}, ufps::Matrix4{parent} * ufps::Matrix4{local});
+}
