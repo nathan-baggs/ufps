@@ -1,6 +1,7 @@
 #include "game/enemy.h"
 
 #include <chrono>
+#include <cmath>
 #include <memory>
 #include <vector>
 
@@ -56,7 +57,7 @@ Enemy::Enemy(
     , health_{max_health_}
     , character_controller_handle_{character_controller_handle}
     , player_{player}
-    , state_{State::ROAMING}
+    , state_{State::IDLE}
     , route_{}
     , current_route_{}
 {
@@ -101,6 +102,7 @@ auto Enemy::update(Duration) -> void
     {
         using enum State;
 
+        case IDLE: break;
         case FLEE:
         case ROAMING:
         {

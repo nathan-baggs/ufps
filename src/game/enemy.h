@@ -21,6 +21,7 @@ class Enemy : public Actor
 {
     enum class State
     {
+        IDLE,
         ROAMING,
         AGRO,
         FLEE,
