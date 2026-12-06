@@ -35,8 +35,8 @@ constexpr AnimationController::AnimationController(Skeleton const *skeleton, Ani
     : accumulated_{}
     , skeleton_{skeleton}
     , animation_{animation}
-    , bone_data_(std::ranges::size(skeleton_->nodes()))
-    , parent_transforms_(std::ranges::size(skeleton_->nodes()))
+    , bone_data_{std::ranges::size(skeleton_->nodes())}
+    , parent_transforms_{std::ranges::size(skeleton_->nodes())}
     , current_keyframe_{}
 {
     parent_transforms_.front() = skeleton_->nodes()[0zu].bind_local;
@@ -47,7 +47,17 @@ constexpr auto AnimationController::update(Duration delta) -> void
 {
     accumulated_ += delta;
 
-    auto keyframes_total = 1zu;
+    const auto frame_duration = animation_->frame_duration().count();
+    const auto keyframes_count = animation_->keyframes_count();
+
+    while (accumulated_.count() >= frame_duration)
+    {
+        current_keyframe_ = (current_keyframe_ + 1zu) % keyframes_count;
+        accumulated_ -= animation_->frame_duration();
+    }
+
+    const auto next_frame = (current_keyframe_ + 1zu) % keyframes_count;
+    const auto interp_amount = static_cast<float>(accumulated_.count()) / frame_duration;
 
     for (const auto &[index, node] : std::views::enumerate(skeleton_->nodes()) | std::views::drop(1zu))
     {
@@ -56,20 +66,12 @@ constexpr auto AnimationController::update(Duration delta) -> void
         const auto keyframes = animation_->keyframes(node.name);
         if (!std::ranges::empty(keyframes))
         {
-            animation_transform = keyframes[current_keyframe_].transform;
-            keyframes_total = std::ranges::size(keyframes);
+            animation_transform = Transform::interpolate(
+                interp_amount, keyframes[current_keyframe_].transform, keyframes[next_frame].transform);
         }
 
         parent_transforms_[index] = parent_transforms_[*node.parent] * animation_transform;
         bone_data_[index] = parent_transforms_[index] * node.inverse_bind;
-    }
-
-    const auto frame_duration = animation_->frame_duration().count();
-
-    while (accumulated_.count() >= frame_duration)
-    {
-        current_keyframe_ = (current_keyframe_ + 1zu) % keyframes_total;
-        accumulated_ -= animation_->frame_duration();
     }
 }
 
