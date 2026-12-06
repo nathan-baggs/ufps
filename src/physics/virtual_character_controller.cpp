@@ -10,7 +10,7 @@
 
 namespace
 {
-constexpr auto default_jump_strength = 5.0f;
+constexpr auto default_jump_strength = 2.5f;
 }
 
 namespace ufps
@@ -68,22 +68,23 @@ auto VirtualCharacterController::update(Duration delta, const Vector3 &gravity) 
 
     const auto jolt_delta = std::chrono::duration_cast<std::chrono::duration<float>>(delta).count();
 
-    constexpr auto speed = 1.2f;
+    constexpr auto speed = 4.5f;
     auto new_velocity = walk_direction_ * speed;
 
-    auto velocity_y_adj = 0.0f;
-    if (std::exchange(do_jump_, false))
+    const auto jump = std::exchange(do_jump_, false);
+    new_velocity.y = jump ? jump_strength_ : character_->GetLinearVelocity().GetY();
+
+    if (!jump && on_ground() && new_velocity.y < 0.0f)
     {
-        velocity_y_adj = jump_strength_;
+        new_velocity.y = 0.0f;
     }
 
-    const auto current_linear_velocity = character_->GetLinearVelocity();
-
-    new_velocity.y = current_linear_velocity.GetY() + velocity_y_adj;
     if (in_air())
     {
-        new_velocity += gravity * jolt_delta;
+        const auto gravity_scale = new_velocity.y >= 0.0f ? 2.5f : 1.5f;
+        new_velocity.y += gravity.y * gravity_scale * jolt_delta;
     }
+
     character_->SetLinearVelocity(to_jolt(new_velocity));
 
     character_->Update(
