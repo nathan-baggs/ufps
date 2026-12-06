@@ -10,7 +10,9 @@
 #include "core/player_actor.h"
 #include "game/nav_mesh.h"
 #include "graphics/debug_layer.h"
+#include "maths/quaternion.h"
 #include "maths/random.h"
+#include "maths/transform.h"
 #include "maths/vector3.h"
 #include "physics/virtual_character_controller.h"
 #include "utils/log.h"
@@ -94,7 +96,6 @@ auto Enemy::update(Duration) -> void
     auto transform = this->transform();
 
     transform.position = controller->position();
-    set_transform(transform);
 
     switch (state_)
     {
@@ -133,6 +134,15 @@ auto Enemy::update(Duration) -> void
             break;
         }
     }
+
+    const auto current_walk_direction = controller->walk_direction();
+    if (std::hypot(current_walk_direction.x, current_walk_direction.z) > 0.001f)
+    {
+        const auto yaw = std::atan2(current_walk_direction.x, current_walk_direction.z);
+        transform.rotation = Quaternion(yaw, 0.0f, 0.0f);
+    }
+
+    set_transform(transform);
 
     if (health_ <= 0.25f * max_health_)
     {
