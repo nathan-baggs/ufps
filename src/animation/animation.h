@@ -39,10 +39,13 @@ class Animation
 
     auto frame_duration() const -> Duration;
 
+    auto keyframes_count() const -> std::size_t;
+
   private:
     std::string name_;
     StringMap<std::vector<Keyframe>> keyframe_data_;
     std::vector<std::string_view> node_names_;
     Duration frame_duration_;
+    std::size_t keyframes_count_;
 };
 }

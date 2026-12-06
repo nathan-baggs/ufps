@@ -17,6 +17,13 @@ auto extract_node_names(const auto &keyframe_data) -> std::vector<std::string_vi
            std::ranges::to<std::vector>();
 }
 
+auto get_keyframes_count(const auto &keyframe_data) -> std::size_t
+{
+    const auto values = std::views::values(keyframe_data);
+    const auto first = std::ranges::cbegin(values);
+    return first == std::ranges::cend(values) ? 0zu : std::ranges::size(*first);
+}
+
 }
 namespace ufps
 {
@@ -25,6 +32,7 @@ Animation::Animation(std::string name, KeyframeData keyframe_data, Duration fram
     , keyframe_data_{std::move(keyframe_data)}
     , node_names_{extract_node_names(keyframe_data_)}
     , frame_duration_{frame_duration}
+    , keyframes_count_{get_keyframes_count(keyframe_data_)}
 {
 }
 
@@ -49,4 +57,8 @@ auto Animation::frame_duration() const -> Duration
     return frame_duration_;
 }
 
+auto Animation::keyframes_count() const -> std::size_t
+{
+    return keyframes_count_;
+}
 }
