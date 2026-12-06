@@ -384,7 +384,8 @@ Game::Game()
     , renderer_{}
     , player_actor_{}
     , flycam_actor_{}
-    , current_actor_{}
+    , view_actor_{}
+    , update_actor_{}
     , debug_mode_{false}
     , update_game_{true}
     , allocation_tracker_{}
@@ -500,7 +501,8 @@ auto Game::load_scene() -> void
     ensure(flycam_entity_handle != std::ranges::cend(entity_handles), "no flycam in scene");
     flycam_actor_ = std::make_unique<FlyCamActor>(*flycam_entity_handle, input_map_);
 
-    current_actor_ = player_actor_.get();
+    view_actor_ = player_actor_.get();
+    update_actor_ = player_actor_.get();
 
     const auto enemy_transform = Transform{{0.0f, 2.0f, -10.0f}, {1.0f}, {}};
     enemy_manager_.spawn(enemy_transform, 100.0f, player_actor_.get(), *scene_, window_);
@@ -547,15 +549,34 @@ auto Game::pump_events() -> bool
                         update_game_ = !update_game_;
                         ::ShowCursor(debug_mode_);
                         renderer_->set_enabled(debug_mode_);
-                        current_actor_ = debug_mode_ ? static_cast<Actor *>(flycam_actor_.get())
-                                                     : static_cast<Actor *>(player_actor_.get());
 
-                        ufps::service<ufps::CameraHandle>() = current_actor_->camera();
+                        if (debug_mode_)
+                        {
+                            view_actor_ = static_cast<Actor *>(flycam_actor_.get());
+                            update_actor_ = static_cast<Actor *>(flycam_actor_.get());
+                        }
+                        else
+                        {
+                            view_actor_ = static_cast<Actor *>(player_actor_.get());
+                            update_actor_ = static_cast<Actor *>(player_actor_.get());
+                        }
+
+                        ufps::service<ufps::CameraHandle>() = view_actor_->camera();
 
                         auto &cm = service<CameraManager>();
 
                         cm[flycam_actor_->camera()]->set_transform(cm[player_actor_->camera()]->local_transform());
                         flycam_actor_->set_transform(player_actor_->transform());
+                    }
+
+                    if (debug_mode_)
+                    {
+                        if (arg == ufps::KeyEvent{ufps::Key::C, ufps::KeyState::DOWN})
+                        {
+                            update_actor_ = update_actor_ == player_actor_.get()
+                                                ? static_cast<Actor *>(flycam_actor_.get())
+                                                : static_cast<Actor *>(player_actor_.get());
+                        }
                     }
 
                     input_map_.set(arg);
@@ -600,10 +621,10 @@ auto Game::update() -> bool
 
     if (debug_mode_)
     {
-        ps.draw_debug(current_actor_->transform().position);
+        ps.draw_debug(view_actor_->transform().position);
     }
 
-    current_actor_->update(delta_);
+    update_actor_->update(delta_);
 
     auto fire_cone = player_actor_->gun().fire_cone();
     auto fire_cone_colour = colours::white;

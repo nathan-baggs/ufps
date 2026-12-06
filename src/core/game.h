@@ -44,7 +44,8 @@ class Game
     std::unique_ptr<DebugRenderer> renderer_;
     std::unique_ptr<PlayerActor> player_actor_;
     std::unique_ptr<FlyCamActor> flycam_actor_;
-    Actor *current_actor_;
+    Actor *view_actor_;
+    Actor *update_actor_;
     bool debug_mode_;
     bool update_game_;
     std::size_t allocation_tracker_;
