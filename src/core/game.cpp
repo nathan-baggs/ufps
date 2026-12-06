@@ -506,6 +506,7 @@ auto Game::load_scene() -> void
     enemy_manager_.spawn(enemy_transform, 100.0f, player_actor_.get(), *scene_, window_);
 
     renderer_ = std::make_unique<DebugRenderer>(window_, *player_actor_);
+    renderer_->set_update_game_flag(&update_game_);
 
     am.play("ToTheSpace.wav", PlayMode::LOOP);
     start_time_ = Clock::now();

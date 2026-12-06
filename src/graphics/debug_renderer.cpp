@@ -145,6 +145,7 @@ DebugRenderer::DebugRenderer(const Window &window, PlayerActor &player_actor)
     , selected_{std::monostate{}}
     , highlight_render_entity_{}
     , player_actor_{player_actor}
+    , update_game_{}
 {
     IMGUI_CHECKVERSION();
     ::ImGui::CreateContext();
@@ -423,6 +424,11 @@ auto DebugRenderer::set_enabled(bool enabled) -> void
     enable_post_processing_ = !enabled_;
 }
 
+auto DebugRenderer::set_update_game_flag(bool *update_game) -> void
+{
+    update_game_ = update_game;
+}
+
 auto DebugRenderer::draw_post_processing_window(Scene &scene) -> void
 {
     auto &options = scene.post_processing_options();
@@ -543,6 +549,11 @@ auto DebugRenderer::draw_scene(Scene &scene, const Camera &camera) -> void
         {
             gravity.y = gravity_y;
             ps.set_gravity(gravity);
+        }
+
+        if (update_game_)
+        {
+            ::ImGui::Checkbox("Run game", update_game_);
         }
 
         if (::ImGui::Button("Add Entity"))
