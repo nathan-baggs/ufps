@@ -62,11 +62,11 @@ VirtualCharacterController::VirtualCharacterController(VirtualCharacterControlle
     character_->SetListener(this);
 }
 
-auto VirtualCharacterController::update(std::chrono::milliseconds delta, const Vector3 &gravity) -> void
+auto VirtualCharacterController::update(Duration delta, const Vector3 &gravity) -> void
 {
     thread_local auto temp_allocator = ::JPH::TempAllocatorImpl{10zu * 1024zu * 1024zu};
 
-    const auto jolt_delta = 1.0f / delta.count();
+    const auto jolt_delta = std::chrono::duration_cast<std::chrono::duration<float>>(delta).count();
 
     constexpr auto speed = 1.2f;
     auto new_velocity = walk_direction_ * speed;

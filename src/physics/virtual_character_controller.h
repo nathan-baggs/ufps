@@ -23,7 +23,7 @@ class VirtualCharacterController : public ::JPH::CharacterContactListener
     VirtualCharacterController(VirtualCharacterController &&) noexcept;
     auto operator=(VirtualCharacterController &&) -> VirtualCharacterController & = delete;
 
-    auto update(std::chrono::milliseconds delta, const Vector3 &gravity) -> void;
+    auto update(Duration delta, const Vector3 &gravity) -> void;
 
     auto set_walk_direction(const Vector3 &walk_direction) -> void;
 
