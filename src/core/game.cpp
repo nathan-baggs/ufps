@@ -242,6 +242,8 @@ auto load_render_entity_manager()
 
 auto load_skeleton_manager() -> void
 {
+    const auto time_logger = ufps::TimeLogger{};
+
     const auto &[rl, sm] = ufps::services<ufps::ResourceLoader, ufps::SkeletonManager>();
 
     const auto skeleton_manifest_str = rl.load_string("configs\\skeleton_manifest.yaml");
