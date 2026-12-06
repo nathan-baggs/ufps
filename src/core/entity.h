@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "animation/animation.h"
+#include "animation/animation_controller.h"
 #include "core/camera_manager.h"
 #include "core/clock.h"
 #include "core/light_manager.h"
@@ -103,6 +104,10 @@ class Entity
 
     auto update(Duration delta) -> void;
 
+    auto bone_data(RenderEntityHandle handle) const -> std::span<const Transform>;
+
+    auto parent_bone_transforms(RenderEntityHandle handle) const -> std::span<const Transform>;
+
   private:
     auto update_transforms(const Transform &local, const Transform &parent) -> void;
 
@@ -121,6 +126,8 @@ class Entity
     float emissive_strength_;
     std::vector<EntityHandle> children_;
     CameraHandle camera_;
+    std::unordered_map<RenderEntityHandle, AnimationController, SparseSet<RenderEntity>::HandleHash>
+        animation_controllers_;
 };
 
 }

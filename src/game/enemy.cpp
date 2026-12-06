@@ -57,7 +57,7 @@ Enemy::Enemy(
     , health_{max_health_}
     , character_controller_handle_{character_controller_handle}
     , player_{player}
-    , state_{State::IDLE}
+    , state_{State::ROAMING}
     , route_{}
     , current_route_{}
 {
@@ -90,7 +90,7 @@ auto Enemy::change_health(float delta) -> float
 
 auto Enemy::update(Duration) -> void
 {
-    const auto &[ps, dl] = services<PhysicsSystem, DebugLayer>();
+    const auto &[ps, dl, em] = services<PhysicsSystem, DebugLayer, EntityManager>();
     auto controller = ps[character_controller_handle_];
     contract_assert(controller);
 
@@ -135,6 +135,7 @@ auto Enemy::update(Duration) -> void
 
             break;
         }
+        case DEAD: return;
     }
 
     const auto current_walk_direction = controller->walk_direction();
@@ -149,6 +150,13 @@ auto Enemy::update(Duration) -> void
     if (health_ <= 0.25f * max_health_)
     {
         state_ = State::FLEE;
+    }
+
+    if (state_ != State::DEAD && health_ <= 0.0f)
+    {
+        log::debug("is dead");
+        em[entity_]->play_animation("Armature|Falling_Back_Death");
+        state_ = State::DEAD;
     }
 }
 
@@ -170,6 +178,11 @@ Enemy::operator bool() const
 auto Enemy::character_controller() const -> VirtualCharacterControllerHandle
 {
     return character_controller_handle_;
+}
+
+auto Enemy::is_dead() const -> bool
+{
+    return state_ == State::DEAD;
 }
 
 }

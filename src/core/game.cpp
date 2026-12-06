@@ -717,9 +717,9 @@ auto Game::update() -> bool
     enemy_manager_.update(delta_);
 
     const auto dead_enemies = enemy_manager_.yield_dead_enemies();
-    for (const auto enemy_handle : dead_enemies)
+    for ([[maybe_unused]] const auto enemy_handle : dead_enemies)
     {
-        enemy_manager_.despawn(enemy_handle, *scene_);
+        // enemy_manager_.despawn(enemy_handle, *scene_);
 
         for (auto i = 0; i < 1; i++)
         {

@@ -25,6 +25,7 @@ class Enemy : public Actor
         ROAMING,
         AGRO,
         FLEE,
+        DEAD,
     };
 
   public:
@@ -41,6 +42,7 @@ class Enemy : public Actor
     auto hit(const Ray &bullet, const IntersectionResult &intersection) -> void;
     explicit operator bool() const;
     auto character_controller() const -> VirtualCharacterControllerHandle;
+    auto is_dead() const -> bool;
 
   private:
     float max_health_;

@@ -38,13 +38,17 @@ auto EnemyManager::spawn(
     em[enemy_entity]->play_animation("Armature|Running");
     em[enemy_entity]->set_ray_intersect_rigid_bodies(
         ps.create_meshes(BroadPhaseLayer::STATIC, ObjectLayer::ENEMIES, enemy_entity));
+
     scene.add(enemy_entity);
 
+    log::debug("emplacing new enemy");
     return enemies_.emplace(enemy_entity, health, ps.create_virtual_character_controller(), player);
 }
 
 auto EnemyManager::despawn(EnemyHandle handle, Scene &scene) -> void
 {
+    log::debug("DESPAWN!!!");
+
     const auto enemy = enemies_[handle];
     contract_assert(enemy);
 
@@ -73,6 +77,11 @@ auto EnemyManager::update(Duration delta) -> void
     {
         if (const auto enemy = enemies_[enemy_handle]; enemy)
         {
+            if (enemy->health() <= 0.0f && !enemy->is_dead())
+            {
+                dead_enemies_.push_back(enemy_handle);
+            }
+
             enemy->update(delta);
 
             if (const auto entity = em[enemy->entity()]; entity)
@@ -94,7 +103,7 @@ auto EnemyManager::update(Duration delta) -> void
                     }
 
                     const auto nodes = skeleton->nodes();
-                    auto parent_transforms = render_entity->parent_bone_transforms();
+                    auto parent_transforms = entity->parent_bone_transforms(render_entity_handle);
 
                     for (const auto &[index, node] : std::views::enumerate(nodes) | std::views::drop(1zu))
                     {
@@ -107,11 +116,6 @@ auto EnemyManager::update(Duration delta) -> void
                         dl.push_cone(bone_cone, colours::grey, false, DebugLayerType::DEFAULT);
                     }
                 }
-            }
-
-            if (enemy->health() <= 0.0f)
-            {
-                dead_enemies_.push_back(enemy_handle);
             }
         }
     }

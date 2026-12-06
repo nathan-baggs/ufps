@@ -2,6 +2,7 @@
 
 #include <ranges>
 
+#include "animation/skeleton_manager.h"
 #include "core/camera_manager.h"
 #include "core/entity_manager.h"
 #include "core/light_manager.h"
@@ -254,25 +255,42 @@ auto Entity::set_camera(CameraHandle handle) -> void
 auto Entity::play_animation(std::string_view animation_name) -> void
 {
     log::debug("play_animation: {}", animation_name);
-    const auto &[rem] = services<RenderEntityManager>();
+    const auto &[rem, sm] = services<RenderEntityManager, SkeletonManager>();
 
     for (auto handle : render_entities_)
     {
         log::debug("setting animation for child");
         const auto render_entity = rem[handle];
-        render_entity->play_animation(animation_name);
+        contract_assert(render_entity);
+
+        const auto skeleton = sm[render_entity->skeleton_handle()];
+        contract_assert(skeleton);
+
+        animation_controllers_.insert_or_assign(
+            handle,
+            AnimationController{std::addressof(*skeleton), std::addressof(skeleton->animation(animation_name))});
     }
 }
 
 auto Entity::update(Duration delta) -> void
 {
-    const auto &[rem] = services<RenderEntityManager>();
-
-    for (auto handle : render_entities_)
+    for (auto &animation_controller : std::views::values(animation_controllers_))
     {
-        const auto render_entity = rem[handle];
-        render_entity->update(delta);
+        animation_controller.update(delta);
     }
+}
+
+auto Entity::bone_data(RenderEntityHandle handle) const -> std::span<const Transform>
+{
+    auto ac = animation_controllers_.find(handle);
+    return ac != std::ranges::cend(animation_controllers_) ? ac->second.bone_data() : std::span<const Transform>{};
+}
+
+auto Entity::parent_bone_transforms(RenderEntityHandle handle) const -> std::span<const Transform>
+{
+    auto ac = animation_controllers_.find(handle);
+    return ac != std::ranges::cend(animation_controllers_) ? ac->second.parent_transforms()
+                                                           : std::span<const Transform>{};
 }
 
 }
