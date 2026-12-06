@@ -20,6 +20,8 @@ class Transform
 
     constexpr Transform(const Matrix4 &transform);
 
+    constexpr Transform(const Quaternion &rotation);
+
     static constexpr auto interpolate(float t, const Transform &a, const Transform &b) -> Transform //
         pre(t >= 0.0f);
 
@@ -117,6 +119,11 @@ constexpr Transform::Transform(const Matrix4 &transform)
             rotation.z = 0.25f * s;
         }
     }
+}
+
+constexpr Transform::Transform(const Quaternion &rotation)
+    : Transform{{}, {1.0f}, rotation}
+{
 }
 
 constexpr auto Transform::interpolate(float t, const Transform &a, const Transform &b) -> Transform
