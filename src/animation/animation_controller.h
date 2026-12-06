@@ -6,7 +6,7 @@
 #include "animation/animation.h"
 #include "animation/skeleton.h"
 #include "core/clock.h"
-#include "maths/matrix4.h"
+#include "maths/transform.h"
 
 namespace ufps
 {
@@ -18,16 +18,16 @@ class AnimationController
 
     constexpr auto update(Duration delta) -> void;
 
-    constexpr auto bone_data() const -> std::span<const Matrix4>;
+    constexpr auto bone_data() const -> std::span<const Transform>;
 
-    constexpr auto parent_transforms() const -> std::span<const Matrix4>;
+    constexpr auto parent_transforms() const -> std::span<const Transform>;
 
   private:
     Duration accumulated_;
     Skeleton const *skeleton_;
     Animation const *animation_;
-    std::vector<Matrix4> bone_data_;
-    std::vector<Matrix4> parent_transforms_;
+    std::vector<Transform> bone_data_;
+    std::vector<Transform> parent_transforms_;
     std::size_t current_keyframe_;
 };
 
@@ -73,12 +73,12 @@ constexpr auto AnimationController::update(Duration delta) -> void
     }
 }
 
-constexpr auto AnimationController::bone_data() const -> std::span<const Matrix4>
+constexpr auto AnimationController::bone_data() const -> std::span<const Transform>
 {
     return bone_data_;
 }
 
-constexpr auto AnimationController::parent_transforms() const -> std::span<const Matrix4>
+constexpr auto AnimationController::parent_transforms() const -> std::span<const Transform>
 {
     return parent_transforms_;
 }

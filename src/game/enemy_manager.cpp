@@ -77,7 +77,7 @@ auto EnemyManager::update(Duration delta) -> void
 
             if (const auto entity = em[enemy->entity()]; entity)
             {
-                const auto model = Matrix4{entity->transform()};
+                const auto &model = entity->transform();
 
                 for (const auto &render_entity_handle : entity->render_entities())
                 {
