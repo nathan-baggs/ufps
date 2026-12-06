@@ -97,6 +97,11 @@ auto VirtualCharacterController::update(Duration delta, const Vector3 &gravity) 
         temp_allocator);
 }
 
+auto VirtualCharacterController::walk_direction() const -> Vector3
+{
+    return walk_direction_;
+}
+
 auto VirtualCharacterController::set_walk_direction(const Vector3 &walk_direction) -> void
 {
     walk_direction_ = walk_direction;
