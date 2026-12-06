@@ -46,6 +46,7 @@ class Game
     std::unique_ptr<FlyCamActor> flycam_actor_;
     Actor *current_actor_;
     bool debug_mode_;
+    bool update_game_;
     std::size_t allocation_tracker_;
     std::unique_ptr<Services> services_;
     EnemyManager enemy_manager_;

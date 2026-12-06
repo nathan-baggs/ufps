@@ -386,6 +386,7 @@ Game::Game()
     , flycam_actor_{}
     , current_actor_{}
     , debug_mode_{false}
+    , update_game_{true}
     , allocation_tracker_{}
     , services_{create_services()}
     , enemy_manager_{}
@@ -542,6 +543,7 @@ auto Game::pump_events() -> bool
                     if (arg == ufps::KeyEvent{ufps::Key::TAB, ufps::KeyState::DOWN})
                     {
                         debug_mode_ = !debug_mode_;
+                        update_game_ = !update_game_;
                         ::ShowCursor(debug_mode_);
                         renderer_->set_enabled(debug_mode_);
                         current_actor_ = debug_mode_ ? static_cast<Actor *>(flycam_actor_.get())
@@ -595,6 +597,45 @@ auto Game::update() -> bool
     const auto &[em, ps, pm, am, dl] =
         services<EntityManager, PhysicsSystem, ParticleManager, AudioManager, DebugLayer>();
 
+    if (debug_mode_)
+    {
+        ps.draw_debug(current_actor_->transform().position);
+    }
+
+    current_actor_->update(delta_);
+
+    auto fire_cone = player_actor_->gun().fire_cone();
+    auto fire_cone_colour = colours::white;
+    auto max_fire_cone = player_actor_->gun().max_fire_cone();
+    const auto max_distance = fire_cone.extent.length();
+
+    if (const auto gun_ray_intersection = ps.cast_ray({fire_cone.origin, fire_cone.extent}); gun_ray_intersection)
+    {
+        if (gun_ray_intersection->distance <= max_distance)
+        {
+            fire_cone_colour = colours::yellow;
+
+            const auto rb = ps[gun_ray_intersection->body];
+            if (rb && rb->object_layer() == ObjectLayer::ENEMIES)
+            {
+                fire_cone_colour = colours::red;
+            }
+
+            fire_cone.extent = Vector3::normalise(fire_cone.extent) * Vector3{gun_ray_intersection->distance * 0.99f};
+            max_fire_cone.extent = fire_cone.extent;
+        }
+    }
+
+    dl.push_cone(fire_cone, fire_cone_colour, true, DebugLayerType::DEFAULT);
+    dl.push_cone(fire_cone, fire_cone_colour, false, DebugLayerType::DEBUG);
+    dl.push_cone(max_fire_cone, colours::magenta, true, DebugLayerType::DEFAULT);
+    dl.push_cone(max_fire_cone, colours::magenta, false, DebugLayerType::DEBUG);
+
+    if (!update_game_)
+    {
+        return true;
+    }
+
     for (auto &handle : scene_->all_entities())
     {
         const auto entity = em[handle];
@@ -603,17 +644,7 @@ auto Game::update() -> bool
         entity->update(delta_);
     }
 
-    current_actor_->update(delta_);
-
-    if (!debug_mode_)
-    {
-        ps.update();
-    }
-
-    if (debug_mode_)
-    {
-        ps.draw_debug(current_actor_->transform().position);
-    }
+    ps.update();
 
     const auto bullets_fired = player_actor_->yield_bullets_fired();
 
@@ -623,11 +654,6 @@ auto Game::update() -> bool
         "textures\\bullet_hole3.dds",
         "textures\\bullet_hole4.dds",
     }};
-
-    auto fire_cone = player_actor_->gun().fire_cone();
-    auto fire_cone_colour = colours::white;
-    auto max_fire_cone = player_actor_->gun().max_fire_cone();
-    const auto max_distance = fire_cone.extent.length();
 
     for (const auto &bullet_ray : bullets_fired)
     {
@@ -664,50 +690,24 @@ auto Game::update() -> bool
         }
     }
 
-    if (const auto gun_ray_intersection = ps.cast_ray({fire_cone.origin, fire_cone.extent}); gun_ray_intersection)
-    {
-        if (gun_ray_intersection->distance <= max_distance)
-        {
-            fire_cone_colour = colours::yellow;
+    enemy_manager_.update(delta_);
 
-            const auto rb = ps[gun_ray_intersection->body];
-            if (rb && rb->object_layer() == ObjectLayer::ENEMIES)
+    const auto dead_enemies = enemy_manager_.yield_dead_enemies();
+    for (const auto enemy_handle : dead_enemies)
+    {
+        enemy_manager_.despawn(enemy_handle, *scene_);
+
+        for (auto i = 0; i < 1; i++)
+        {
+            auto enemy_transform = Transform{
+                {random::rand_real(-30.0f, 30.0f), 2.0f, random::rand_real(-30.0f, 30.0f)}, {0.5f, 2.0f, 0.5f}, {}};
+
+            while (Vector3::distance(enemy_transform.position, player_actor_->transform().position) < 5.0f)
             {
-                fire_cone_colour = colours::red;
+                enemy_transform.position = {random::rand_real(-30.0f, 30.0f), 2.0f, random::rand_real(-30.0f, 30.0f)};
             }
 
-            fire_cone.extent = Vector3::normalise(fire_cone.extent) * Vector3{gun_ray_intersection->distance * 0.99f};
-            max_fire_cone.extent = fire_cone.extent;
-        }
-    }
-
-    dl.push_cone(fire_cone, fire_cone_colour, true, DebugLayerType::DEFAULT);
-    dl.push_cone(fire_cone, fire_cone_colour, false, DebugLayerType::DEBUG);
-    dl.push_cone(max_fire_cone, colours::magenta, true, DebugLayerType::DEFAULT);
-    dl.push_cone(max_fire_cone, colours::magenta, false, DebugLayerType::DEBUG);
-
-    if (!debug_mode_)
-    {
-        enemy_manager_.update(delta_);
-
-        const auto dead_enemies = enemy_manager_.yield_dead_enemies();
-        for (const auto enemy_handle : dead_enemies)
-        {
-            enemy_manager_.despawn(enemy_handle, *scene_);
-
-            for (auto i = 0; i < 1; i++)
-            {
-                auto enemy_transform = Transform{
-                    {random::rand_real(-30.0f, 30.0f), 2.0f, random::rand_real(-30.0f, 30.0f)}, {0.5f, 2.0f, 0.5f}, {}};
-
-                while (Vector3::distance(enemy_transform.position, player_actor_->transform().position) < 5.0f)
-                {
-                    enemy_transform.position = {
-                        random::rand_real(-30.0f, 30.0f), 2.0f, random::rand_real(-30.0f, 30.0f)};
-                }
-
-                enemy_manager_.spawn(enemy_transform, 100.0f, player_actor_.get(), *scene_, window_);
-            }
+            enemy_manager_.spawn(enemy_transform, 100.0f, player_actor_.get(), *scene_, window_);
         }
     }
 
