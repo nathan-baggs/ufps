@@ -100,7 +100,7 @@ class Entity
 
     auto set_camera(CameraHandle handle) -> void;
 
-    auto play_animation(std::string_view animation_name) -> void;
+    auto play_animation(std::string_view animation_name, AnimationController::PlayMode play_mode) -> void;
 
     auto update(Duration delta) -> void;
 

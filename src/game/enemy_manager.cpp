@@ -35,7 +35,7 @@ auto EnemyManager::spawn(
          100.0f});
     const auto enemy_entity = em.insert({"enemy", EntityType::DYNAMIC, rem["Mesh.001"], transform});
     em[enemy_entity]->set_camera(enemy_camera_handle);
-    em[enemy_entity]->play_animation("Armature|Running");
+    em[enemy_entity]->play_animation("Armature|Running", AnimationController::PlayMode::LOOP);
     em[enemy_entity]->set_ray_intersect_rigid_bodies(
         ps.create_meshes(BroadPhaseLayer::STATIC, ObjectLayer::ENEMIES, enemy_entity));
 

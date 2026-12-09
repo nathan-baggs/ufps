@@ -5,6 +5,7 @@
 #include <memory>
 #include <vector>
 
+#include "animation/animation_controller.h"
 #include "core/clock.h"
 #include "core/entity.h"
 #include "core/entity_manager.h"
@@ -132,7 +133,6 @@ auto Enemy::update(Duration) -> void
             auto walk_direction = Vector3::normalise(player_->transform().position - transform.position);
             walk_direction.y = 0.0f;
             controller->set_walk_direction(walk_direction);
-
             break;
         }
         case DEAD: return;
@@ -155,7 +155,7 @@ auto Enemy::update(Duration) -> void
     if (state_ != State::DEAD && health_ <= 0.0f)
     {
         log::debug("is dead");
-        em[entity_]->play_animation("Armature|Falling_Back_Death");
+        em[entity_]->play_animation("Armature|Falling_Back_Death", AnimationController::PlayMode::SINGLE);
         state_ = State::DEAD;
     }
 }
