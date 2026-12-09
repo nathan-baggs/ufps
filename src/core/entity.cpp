@@ -105,6 +105,12 @@ auto Entity::set_ray_intersect_rigid_bodies(std::vector<RigidBodyHandle> handles
     ray_intersect_rigid_bodies_ = std::move(handles);
 }
 
+auto Entity::set_ray_intersect_rigid_bodies_for_bones(RenderEntityHandle handle, std::vector<RigidBodyHandle> handles)
+    -> void
+{
+    bone_ray_intersect_rigid_bodies_[handle] = std::move(handles);
+}
+
 auto Entity::rigid_bodies() -> std::span<RigidBodyHandle>
 {
     return rigid_bodies_;
