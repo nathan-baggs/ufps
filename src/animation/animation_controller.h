@@ -14,7 +14,13 @@ namespace ufps
 class AnimationController
 {
   public:
-    constexpr AnimationController(Skeleton const *skeleton, Animation const *animation);
+    enum class PlayMode
+    {
+        SINGLE,
+        LOOP,
+    };
+
+    constexpr AnimationController(Skeleton const *skeleton, Animation const *animation, PlayMode play_mode);
 
     constexpr auto update(Duration delta) -> void;
 
@@ -29,15 +35,20 @@ class AnimationController
     std::vector<Transform> bone_data_;
     std::vector<Transform> parent_transforms_;
     std::size_t current_keyframe_;
+    PlayMode play_mode_;
 };
 
-constexpr AnimationController::AnimationController(Skeleton const *skeleton, Animation const *animation)
+constexpr AnimationController::AnimationController(
+    Skeleton const *skeleton,
+    Animation const *animation,
+    PlayMode play_mode)
     : accumulated_{}
     , skeleton_{skeleton}
     , animation_{animation}
     , bone_data_{std::ranges::size(skeleton_->nodes())}
     , parent_transforms_{std::ranges::size(skeleton_->nodes())}
     , current_keyframe_{}
+    , play_mode_{play_mode}
 {
     parent_transforms_.front() = skeleton_->nodes()[0zu].bind_local;
     bone_data_[0zu] = parent_transforms_.front() * skeleton_->nodes()[0zu].inverse_bind;
@@ -45,15 +56,27 @@ constexpr AnimationController::AnimationController(Skeleton const *skeleton, Ani
 
 constexpr auto AnimationController::update(Duration delta) -> void
 {
-    accumulated_ += delta;
-
     const auto frame_duration = animation_->frame_duration().count();
     const auto keyframes_count = animation_->keyframes_count();
 
+    if (play_mode_ == PlayMode::SINGLE && current_keyframe_ == keyframes_count - 1zu)
+    {
+        return;
+    }
+
+    accumulated_ += delta;
+
     while (accumulated_.count() >= frame_duration)
     {
-        current_keyframe_ = (current_keyframe_ + 1zu) % keyframes_count;
+        ++current_keyframe_;
         accumulated_ -= animation_->frame_duration();
+
+        if (play_mode_ == PlayMode::SINGLE && current_keyframe_ == keyframes_count - 1zu)
+        {
+            break;
+        }
+
+        current_keyframe_ = current_keyframe_ % keyframes_count;
     }
 
     const auto next_frame = (current_keyframe_ + 1zu) % keyframes_count;
