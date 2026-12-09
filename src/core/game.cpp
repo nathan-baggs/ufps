@@ -723,8 +723,8 @@ auto Game::update() -> bool
 
         for (auto i = 0; i < 1; i++)
         {
-            auto enemy_transform = Transform{
-                {random::rand_real(-30.0f, 30.0f), 2.0f, random::rand_real(-30.0f, 30.0f)}, {0.5f, 2.0f, 0.5f}, {}};
+            auto enemy_transform =
+                Transform{{random::rand_real(-30.0f, 30.0f), 2.0f, random::rand_real(-30.0f, 30.0f)}, {1.0f}, {}};
 
             while (Vector3::distance(enemy_transform.position, player_actor_->transform().position) < 5.0f)
             {
