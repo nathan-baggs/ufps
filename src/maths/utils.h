@@ -3,7 +3,9 @@
 #include <optional>
 
 #include "maths/aabb.h"
+#include "maths/quaternion.h"
 #include "maths/ray.h"
+#include "maths/transform.h"
 #include "maths/vector3.h"
 
 namespace ufps
@@ -59,6 +61,16 @@ constexpr auto intersect(const Ray &ray, const AABB &aabb) -> std::optional<floa
     }
 
     return std::make_optional(tmin);
+}
+
+constexpr auto bone_hitbox(const Vector3 &parent, const Vector3 &child, Quaternion fallback = {}) -> Transform
+{
+    const auto dir = child - parent;
+    const auto length = dir.length();
+
+    const auto rotation = length > 0.001f ? Quaternion{Vector3{1.0f, 0.0f, 0.0f}, dir / length} : fallback;
+
+    return {parent + (dir * 0.5f), {1.0f}, rotation};
 }
 
 }
