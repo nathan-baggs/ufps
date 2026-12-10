@@ -22,8 +22,8 @@ run-stream: build
 
 resources:
 	docker run --rm -u $(shell id -u):$(shell id -g) -v "$(PWD)":"$(PWD)" -w "$(PWD)" $(DOCKER_CCACHE) custom-mingw64 cmake -S . -B build-host -DUFPS_RESOURCE_PACKER_ONLY=ON -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -G "Ninja Multi-Config"
-	docker run --rm -u $(shell id -u):$(shell id -g) -v "$(PWD)":"$(PWD)" -w "$(PWD)" $(DOCKER_CCACHE) custom-mingw64 cmake --build build-host --config Debug --target resource_packer
-	docker run --rm -u $(shell id -u):$(shell id -g) -v "$(PWD)":"$(PWD)" -w "$(PWD)" $(DOCKER_CCACHE) custom-mingw64 ./build-host/tools/Debug/resource_packer ./build/ ./assets ./secret-assets
+	docker run --rm -u $(shell id -u):$(shell id -g) -v "$(PWD)":"$(PWD)" -w "$(PWD)" $(DOCKER_CCACHE) custom-mingw64 cmake --build build-host --config RelWithDebInfo --target resource_packer
+	docker run --rm -u $(shell id -u):$(shell id -g) -v "$(PWD)":"$(PWD)" -w "$(PWD)" $(DOCKER_CCACHE) custom-mingw64 ./build-host/tools/RelWithDebInfo/resource_packer ./build/ ./assets ./secret-assets
 
 tests: build
 	./build/tests/Debug/unit_tests.exe --gtest_color=yes
