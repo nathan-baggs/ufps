@@ -9,6 +9,7 @@
 #include "core/light_manager.h"
 #include "core/service_locator.h"
 #include "maths/transform.h"
+#include "maths/utils.h"
 #include "physics/physics_system.h"
 
 namespace ufps
@@ -105,10 +106,9 @@ auto Entity::set_ray_intersect_rigid_bodies(std::vector<RigidBodyHandle> handles
     ray_intersect_rigid_bodies_ = std::move(handles);
 }
 
-auto Entity::set_ray_intersect_rigid_bodies_for_bones(RenderEntityHandle handle, std::vector<RigidBodyHandle> handles)
-    -> void
+auto Entity::set_hit_boxes(RenderEntityHandle handle, std::vector<RigidBodyHandle> handles) -> void
 {
-    bone_ray_intersect_rigid_bodies_[handle] = std::move(handles);
+    hit_boxes_[handle] = std::move(handles);
 }
 
 auto Entity::rigid_bodies() -> std::span<RigidBodyHandle>
@@ -228,7 +228,8 @@ auto Entity::update_transforms(const Transform &local, const Transform &parent) 
         child->set_parent_transform(transform_);
     }
 
-    for (auto rb_handle : std::views::concat(rigid_bodies_, ray_intersect_rigid_bodies_))
+    for (auto rb_handle : std::views::concat(
+             rigid_bodies_, ray_intersect_rigid_bodies_, std::views::join(std::views::values(hit_boxes_))))
     {
         if (const auto &rb = ps[rb_handle]; rb)
         {
@@ -282,9 +283,51 @@ auto Entity::play_animation(std::string_view animation_name, AnimationController
 
 auto Entity::update(Duration delta) -> void
 {
-    for (auto &animation_controller : std::views::values(animation_controllers_))
+    const auto &[ps, rem, sm] = services<PhysicsSystem, RenderEntityManager, SkeletonManager>();
+
+    for (auto &[render_entity_handle, animation_controller] : animation_controllers_)
     {
         animation_controller.update(delta);
+
+        const auto render_entity = rem[render_entity_handle];
+        if (!render_entity)
+        {
+            continue;
+        }
+
+        const auto skeleton = sm[render_entity->skeleton_handle()];
+        if (!skeleton)
+        {
+            continue;
+        }
+
+        const auto boxes = hit_boxes_.find(render_entity_handle);
+        if (boxes == std::ranges::cend(hit_boxes_))
+        {
+            continue;
+        }
+
+        const auto nodes = skeleton->nodes();
+        const auto parent_transforms = animation_controller.parent_transforms();
+
+        for (const auto &[index, rb_handle] : std::views::enumerate(boxes->second))
+        {
+            const auto child_index = index + 1zu;
+            if (child_index >= std::ranges::size(parent_transforms) && child_index >= std::ranges::size(nodes))
+            {
+                break;
+            }
+
+            if (const auto rb = ps[rb_handle]; rb)
+            {
+                const auto parent = *nodes[child_index].parent;
+
+                rb->set_local_transform(bone_hitbox(
+                    parent_transforms[parent].position,
+                    parent_transforms[child_index].position,
+                    rb->local_transform().rotation));
+            }
+        }
     }
 }
 

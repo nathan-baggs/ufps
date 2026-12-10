@@ -85,8 +85,7 @@ class Entity
 
     auto set_ray_intersect_rigid_bodies(std::vector<RigidBodyHandle> handles) -> void;
 
-    auto set_ray_intersect_rigid_bodies_for_bones(RenderEntityHandle handle, std::vector<RigidBodyHandle> handles)
-        -> void;
+    auto set_hit_boxes(RenderEntityHandle handle, std::vector<RigidBodyHandle> handles) -> void;
 
     auto rigid_bodies() -> std::span<RigidBodyHandle>;
 
@@ -133,7 +132,7 @@ class Entity
     std::unordered_map<RenderEntityHandle, AnimationController, SparseSet<RenderEntity>::HandleHash>
         animation_controllers_;
     std::unordered_map<RenderEntityHandle, std::vector<RigidBodyHandle>, SparseSet<RenderEntity>::HandleHash>
-        bone_ray_intersect_rigid_bodies_;
+        hit_boxes_;
 };
 
 }
