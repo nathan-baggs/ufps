@@ -143,12 +143,13 @@ auto PhysicsSystem::create_box(
 
     const auto &box = box_result.Get();
 
-    const auto body_settings = ::JPH::BodyCreationSettings{
+    auto body_settings = ::JPH::BodyCreationSettings{
         box,
         to_jolt(position),
         ::JPH::Quat::sIdentity(),
         to_motion(broad_phase_layer),
         static_cast<::JPH::ObjectLayer>(object_layer)};
+    body_settings.mAllowDynamicOrKinematic = true;
     auto &interface = physics_system_.GetBodyInterface();
 
     const auto body_id = interface.CreateAndAddBody(body_settings, to_activation(broad_phase_layer));
