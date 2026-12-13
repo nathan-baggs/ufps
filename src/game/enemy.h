@@ -43,6 +43,7 @@ class Enemy : public Actor
     explicit operator bool() const;
     auto character_controller() const -> VirtualCharacterControllerHandle;
     auto is_dead() const -> bool;
+    auto enable_ragdoll() -> void;
 
   private:
     float max_health_;

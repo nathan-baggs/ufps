@@ -1,5 +1,7 @@
 #pragma once
 
+#include <algorithm>
+#include <ranges>
 #include <span>
 #include <vector>
 
@@ -28,6 +30,12 @@ class AnimationController
 
     constexpr auto parent_transforms() const -> std::span<const Transform>;
 
+    constexpr auto set_parent_transforms(std::span<const Transform> transforms) -> void //
+        pre(is_manual_);
+    // pre(std::ranges::size(transforms) - 1zu == std::ranges::size(parent_transforms_));
+
+    constexpr auto enable_manual() -> void;
+
   private:
     Duration accumulated_;
     Skeleton const *skeleton_;
@@ -36,6 +44,7 @@ class AnimationController
     std::vector<Transform> parent_transforms_;
     std::size_t current_keyframe_;
     PlayMode play_mode_;
+    bool is_manual_;
 };
 
 constexpr AnimationController::AnimationController(
@@ -49,6 +58,7 @@ constexpr AnimationController::AnimationController(
     , parent_transforms_{std::ranges::size(skeleton_->nodes())}
     , current_keyframe_{}
     , play_mode_{play_mode}
+    , is_manual_{false}
 {
     parent_transforms_.front() = skeleton_->nodes()[0zu].bind_local;
     bone_data_[0zu] = parent_transforms_.front() * skeleton_->nodes()[0zu].inverse_bind;
@@ -56,6 +66,11 @@ constexpr AnimationController::AnimationController(
 
 constexpr auto AnimationController::update(Duration delta) -> void
 {
+    if (is_manual_)
+    {
+        return;
+    }
+
     const auto frame_duration = animation_->frame_duration().count();
     const auto keyframes_count = animation_->keyframes_count();
 
@@ -106,6 +121,22 @@ constexpr auto AnimationController::bone_data() const -> std::span<const Transfo
 constexpr auto AnimationController::parent_transforms() const -> std::span<const Transform>
 {
     return parent_transforms_;
+}
+
+constexpr auto AnimationController::set_parent_transforms(std::span<const Transform> transforms) -> void
+{
+    std::ranges::copy(transforms, std::ranges::begin(parent_transforms_) + 1zu);
+    bone_data_.front() = {};
+
+    for (const auto &[index, node] : std::views::enumerate(skeleton_->nodes()) | std::views::drop(1zu))
+    {
+        bone_data_[index] = parent_transforms_[index] * node.inverse_bind;
+    }
+}
+
+constexpr auto AnimationController::enable_manual() -> void
+{
+    is_manual_ = true;
 }
 
 }

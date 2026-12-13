@@ -162,11 +162,12 @@ auto Enemy::update(Duration) -> void
 auto Enemy::hit(const Ray &, const IntersectionResult &) -> void
 {
     health_ -= 10.0f;
+    enable_ragdoll();
 
-    if (state_ == State::ROAMING)
-    {
-        state_ = State::AGRO;
-    }
+    //     if (state_ == State::ROAMING)
+    //     {
+    //         state_ = State::AGRO;
+    //     }
 }
 
 Enemy::operator bool() const
@@ -182,6 +183,14 @@ auto Enemy::character_controller() const -> VirtualCharacterControllerHandle
 auto Enemy::is_dead() const -> bool
 {
     return state_ == State::DEAD;
+}
+
+auto Enemy::enable_ragdoll() -> void
+{
+    auto entity = service<EntityManager>()[entity_];
+    contract_assert(entity);
+
+    entity->enable_ragdoll();
 }
 
 }

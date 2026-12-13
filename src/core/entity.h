@@ -111,6 +111,8 @@ class Entity
 
     auto parent_bone_transforms(RenderEntityHandle handle) const -> std::span<const Transform>;
 
+    auto enable_ragdoll() -> void;
+
   private:
     auto update_transforms(const Transform &local, const Transform &parent) -> void;
 
@@ -133,6 +135,9 @@ class Entity
         animation_controllers_;
     std::unordered_map<RenderEntityHandle, std::vector<RigidBodyHandle>, SparseSet<RenderEntity>::HandleHash>
         hit_boxes_;
+    std::unordered_map<RenderEntityHandle, std::vector<RigidBodyHandle>, SparseSet<RenderEntity>::HandleHash>
+        ragdoll_rigid_bodies_;
+    bool is_ragdoll_;
 };
 
 }

@@ -10,6 +10,7 @@
 #include "core/service_locator.h"
 #include "maths/transform.h"
 #include "maths/utils.h"
+#include "physics/physics_layers.h"
 #include "physics/physics_system.h"
 
 namespace ufps
@@ -31,6 +32,7 @@ Entity::Entity(
     , transform_{parent_transform_ * local_transform_}
     , aabb_{create_aabb(render_entities_)}
     , emissive_strength_{1.0f}
+    , is_ragdoll_{false}
 {
 }
 
@@ -179,6 +181,11 @@ auto Entity::description() const -> Entity::Description
 
 auto Entity::set_transform(const Transform &transform) -> void
 {
+    if (is_ragdoll_)
+    {
+        return;
+    }
+
     auto &&[em, ps, cm, lm] = services<EntityManager, PhysicsSystem, CameraManager, LightManager>();
 
     update_transforms(transform, parent_transform_);
@@ -302,31 +309,46 @@ auto Entity::update(Duration delta) -> void
         }
 
         const auto boxes = hit_boxes_.find(render_entity_handle);
-        if (boxes == std::ranges::cend(hit_boxes_))
+        if (boxes != std::ranges::cend(hit_boxes_))
         {
-            continue;
+            const auto nodes = skeleton->nodes();
+            const auto parent_transforms = animation_controller.parent_transforms();
+
+            for (const auto &[index, rb_handle] : std::views::enumerate(boxes->second))
+            {
+                const auto child_index = index + 1zu;
+                if (child_index >= std::ranges::size(parent_transforms) && child_index >= std::ranges::size(nodes))
+                {
+                    break;
+                }
+
+                if (const auto rb = ps[rb_handle]; rb)
+                {
+                    const auto parent = *nodes[child_index].parent;
+
+                    rb->set_local_transform(bone_hitbox(
+                        parent_transforms[parent].position,
+                        parent_transforms[child_index].position,
+                        rb->local_transform().rotation));
+                }
+            }
         }
 
-        const auto nodes = skeleton->nodes();
-        const auto parent_transforms = animation_controller.parent_transforms();
-
-        for (const auto &[index, rb_handle] : std::views::enumerate(boxes->second))
+        const auto ragdoll_boxes = ragdoll_rigid_bodies_.find(render_entity_handle);
+        if (ragdoll_boxes != std::ranges::cend(ragdoll_rigid_bodies_))
         {
-            const auto child_index = index + 1zu;
-            if (child_index >= std::ranges::size(parent_transforms) && child_index >= std::ranges::size(nodes))
-            {
-                break;
-            }
+            const auto ragdoll_transforms = ragdoll_boxes->second |
+                                            std::views::transform(
+                                                [&](const auto &e)
+                                                {
+                                                    const auto rb = ps[e];
+                                                    contract_assert(rb);
 
-            if (const auto rb = ps[rb_handle]; rb)
-            {
-                const auto parent = *nodes[child_index].parent;
+                                                    return rb->transform();
+                                                }) |
+                                            std::ranges::to<std::vector>();
 
-                rb->set_local_transform(bone_hitbox(
-                    parent_transforms[parent].position,
-                    parent_transforms[child_index].position,
-                    rb->local_transform().rotation));
-            }
+            animation_controller.set_parent_transforms(ragdoll_transforms);
         }
     }
 }
@@ -342,6 +364,34 @@ auto Entity::parent_bone_transforms(RenderEntityHandle handle) const -> std::spa
     auto ac = animation_controllers_.find(handle);
     return ac != std::ranges::cend(animation_controllers_) ? ac->second.parent_transforms()
                                                            : std::span<const Transform>{};
+}
+
+auto Entity::enable_ragdoll() -> void
+{
+    is_ragdoll_ = true;
+
+    auto &ps = service<PhysicsSystem>();
+
+    for (auto &[render_entity_handle, rb_handles] : hit_boxes_)
+    {
+        for (const auto rb_handle : rb_handles)
+        {
+            const auto rb = ps[rb_handle];
+            contract_assert(rb);
+
+            rb->set_state(ObjectLayer::PROP, MotionType::DYNAMIC);
+            ragdoll_rigid_bodies_[render_entity_handle].push_back(rb_handle);
+        }
+
+        const auto controller = animation_controllers_.find(render_entity_handle);
+        if (controller != std::ranges::cend(animation_controllers_))
+        {
+            controller->second.enable_manual();
+        }
+    }
+
+    hit_boxes_.clear();
+    transform_ = {};
 }
 
 }
