@@ -637,7 +637,7 @@ auto Game::update() -> bool
             fire_cone_colour = colours::yellow;
 
             const auto rb = ps[gun_ray_intersection->body];
-            if (rb && rb->object_layer() == ObjectLayer::ENEMIES)
+            if (rb && rb->object_layer() == ObjectLayer::HIT_BOX)
             {
                 fire_cone_colour = colours::red;
             }
@@ -683,7 +683,7 @@ auto Game::update() -> bool
             if (intersection->distance < max_distance)
             {
                 const auto rb = ps[intersection->body];
-                const auto hit_enemy = rb && rb->object_layer() == ObjectLayer::ENEMIES;
+                const auto hit_enemy = rb && rb->object_layer() == ObjectLayer::HIT_BOX;
 
                 if (!hit_enemy)
                 {

@@ -13,8 +13,8 @@ enum class ObjectLayer
 {
     WORLD_COLLIDERS,
     LEVEL_GEOMETRY,
-    PLAYER,
-    ENEMIES,
+    CHARACTER_CONTROLLER,
+    HIT_BOX,
 };
 
 enum class MotionType

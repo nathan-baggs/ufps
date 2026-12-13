@@ -33,8 +33,8 @@ class SimpleBroadPhaseLayer : public ::JPH::BroadPhaseLayerInterface
             case WORLD_COLLIDERS: [[fallthrough]];
             case LEVEL_GEOMETRY:
                 return ::JPH::BroadPhaseLayer{static_cast<::JPH::BroadPhaseLayer::Type>(BroadPhaseLayer::STATIC)};
-            case PLAYER: [[fallthrough]];
-            case ENEMIES:
+            case CHARACTER_CONTROLLER: [[fallthrough]];
+            case HIT_BOX:
                 return ::JPH::BroadPhaseLayer{static_cast<::JPH::BroadPhaseLayer::Type>(BroadPhaseLayer::DYNAMIC)};
         }
 
@@ -57,8 +57,8 @@ class SimpleObjectVsBroadPhaseLayerFilter : public ::JPH::ObjectVsBroadPhaseLaye
 
             case WORLD_COLLIDERS: return true;
             case LEVEL_GEOMETRY: return false;
-            case PLAYER: return true;
-            case ENEMIES: return false;
+            case CHARACTER_CONTROLLER: return true;
+            case HIT_BOX: return false;
         }
 
         throw Exception("unknown object layer: {}", layer1);
@@ -89,7 +89,7 @@ class CastRayObjectLayerFilter : public ::JPH::ObjectLayerFilter
     {
         const auto object_layer = ObjectLayer{layer};
 
-        return object_layer == ObjectLayer::LEVEL_GEOMETRY || object_layer == ObjectLayer::ENEMIES;
+        return object_layer == ObjectLayer::LEVEL_GEOMETRY || object_layer == ObjectLayer::HIT_BOX;
     }
 };
 
@@ -134,7 +134,7 @@ class CharacterControllerCollisionObjectLayer : public ::JPH::ObjectLayerFilter
     {
         const auto object_layer = ObjectLayer{layer};
 
-        return object_layer != ObjectLayer::LEVEL_GEOMETRY && object_layer != ObjectLayer::ENEMIES;
+        return object_layer != ObjectLayer::LEVEL_GEOMETRY && object_layer != ObjectLayer::HIT_BOX;
     }
 };
 

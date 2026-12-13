@@ -43,7 +43,7 @@ VirtualCharacterController::VirtualCharacterController(::JPH::PhysicsSystem *ps)
     auto settings = ::JPH::Ref{new ::JPH::CharacterVirtualSettings{}};
     settings->mShape = shape_;
     settings->mInnerBodyShape = inner_shape_;
-    settings->mInnerBodyLayer = static_cast<::JPH::ObjectLayer>(ObjectLayer::PLAYER);
+    settings->mInnerBodyLayer = static_cast<::JPH::ObjectLayer>(ObjectLayer::CHARACTER_CONTROLLER);
     character_ = new ::JPH::CharacterVirtual(settings, ::JPH::Vec3::sZero(), ::JPH::Quat::sIdentity(), 0, ps_);
 
     character_->SetListener(this);
@@ -90,7 +90,7 @@ auto VirtualCharacterController::update(Duration delta, const Vector3 &gravity) 
     character_->Update(
         jolt_delta,
         -character_->GetUp() * ps_->GetGravity().Length(),
-        ps_->GetDefaultBroadPhaseLayerFilter(static_cast<::JPH::ObjectLayer>(ObjectLayer::PLAYER)),
+        ps_->GetDefaultBroadPhaseLayerFilter(static_cast<::JPH::ObjectLayer>(ObjectLayer::CHARACTER_CONTROLLER)),
         object_layer_,
         {},
         {},

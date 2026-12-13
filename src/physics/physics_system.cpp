@@ -354,14 +354,14 @@ auto PhysicsSystem::draw_debug(const Vector3 &position, bool debug_mode) -> void
 
         if (should_draw(DebugType::CHARACTER_CONTROLLER))
         {
-            auto filter = SelectLayerDrawFilter{ObjectLayer::PLAYER};
+            auto filter = SelectLayerDrawFilter{ObjectLayer::CHARACTER_CONTROLLER};
             debug_renderer_->debug_type = DebugType::CHARACTER_CONTROLLER;
             physics_system_.DrawBodies(settings, std::addressof(*debug_renderer_), std::addressof(filter));
         }
 
         if (should_draw(DebugType::HIT_BOX))
         {
-            auto filter = SelectLayerDrawFilter{ObjectLayer::ENEMIES};
+            auto filter = SelectLayerDrawFilter{ObjectLayer::HIT_BOX};
             debug_renderer_->debug_type = DebugType::HIT_BOX;
             physics_system_.DrawBodies(settings, std::addressof(*debug_renderer_), std::addressof(filter));
         }

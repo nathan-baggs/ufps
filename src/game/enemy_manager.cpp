@@ -82,7 +82,7 @@ auto EnemyManager::spawn(
                 {.min = -half, .max = half},
                 (model * local).position,
                 BroadPhaseLayer::STATIC,
-                ObjectLayer::ENEMIES,
+                ObjectLayer::HIT_BOX,
                 MotionType::STATIC,
                 enemy_entity);
 
