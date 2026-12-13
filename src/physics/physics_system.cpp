@@ -366,6 +366,13 @@ auto PhysicsSystem::draw_debug(const Vector3 &position, bool debug_mode) -> void
             physics_system_.DrawBodies(settings, std::addressof(*debug_renderer_), std::addressof(filter));
         }
 
+        if (should_draw(DebugType::PROP))
+        {
+            auto filter = SelectLayerDrawFilter{ObjectLayer::PROP};
+            debug_renderer_->debug_type = DebugType::PROP;
+            physics_system_.DrawBodies(settings, std::addressof(*debug_renderer_), std::addressof(filter));
+        }
+
         for (auto &controller : character_controllers_.data())
         {
             controller.debug_draw(*debug_renderer_);

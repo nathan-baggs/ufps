@@ -28,6 +28,7 @@ DebugLayer::DebugLayer()
 
     type_map_[DebugType::GUN_CONE] = DebugLayerType::ALL;
     type_map_[DebugType::NAV_MESH] = DebugLayerType::ALL;
+    type_map_[DebugType::PROP] = DebugLayerType::ALL;
 }
 
 auto DebugLayer::push_line(

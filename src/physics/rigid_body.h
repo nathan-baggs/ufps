@@ -40,6 +40,7 @@ class RigidBody
     auto parent_transform() const -> Transform;
     auto set_local_transform(const Transform &transform) -> void;
     auto set_parent_transform(const Transform &transform) -> void;
+    auto apply_impulse(const Vector3 &impulse, const Vector3 &point) -> void;
     auto description() const -> Description;
     auto native_handle() const -> ::JPH::BodyID;
     auto user_data() const -> std::uint64_t;

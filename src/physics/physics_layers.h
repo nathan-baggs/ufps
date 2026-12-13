@@ -15,6 +15,7 @@ enum class ObjectLayer
     LEVEL_GEOMETRY,
     CHARACTER_CONTROLLER,
     HIT_BOX,
+    PROP,
 };
 
 enum class MotionType

@@ -35,6 +35,7 @@ enum class DebugType
     CAMERA,
     CHARACTER_CONTROLLER,
     SKELETON,
+    PROP,
 };
 
 struct CubeData

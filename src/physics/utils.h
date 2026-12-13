@@ -35,6 +35,7 @@ class SimpleBroadPhaseLayer : public ::JPH::BroadPhaseLayerInterface
                 return ::JPH::BroadPhaseLayer{static_cast<::JPH::BroadPhaseLayer::Type>(BroadPhaseLayer::STATIC)};
             case CHARACTER_CONTROLLER: [[fallthrough]];
             case HIT_BOX:
+            case PROP:
                 return ::JPH::BroadPhaseLayer{static_cast<::JPH::BroadPhaseLayer::Type>(BroadPhaseLayer::DYNAMIC)};
         }
 
@@ -59,6 +60,7 @@ class SimpleObjectVsBroadPhaseLayerFilter : public ::JPH::ObjectVsBroadPhaseLaye
             case LEVEL_GEOMETRY: return false;
             case CHARACTER_CONTROLLER: return true;
             case HIT_BOX: return false;
+            case PROP: return true;
         }
 
         throw Exception("unknown object layer: {}", layer1);
@@ -78,6 +80,11 @@ class SimpleObjectLayerPairFilter : public ::JPH::ObjectLayerPairFilter
             return false;
         }
 
+        if (object_layer1 == object_layer2 && object_layer1 == ObjectLayer::PROP)
+        {
+            return true;
+        }
+
         return object_layer1 != object_layer2;
     }
 };
@@ -89,7 +96,8 @@ class CastRayObjectLayerFilter : public ::JPH::ObjectLayerFilter
     {
         const auto object_layer = ObjectLayer{layer};
 
-        return object_layer == ObjectLayer::LEVEL_GEOMETRY || object_layer == ObjectLayer::HIT_BOX;
+        return object_layer == ObjectLayer::LEVEL_GEOMETRY || object_layer == ObjectLayer::HIT_BOX ||
+               object_layer == ObjectLayer::PROP;
     }
 };
 

@@ -53,6 +53,7 @@
 #include "maths/transform.h"
 #include "maths/vector3.h"
 #include "memory/metrics.h"
+#include "physics/physics_layers.h"
 #include "physics/physics_system.h"
 #include "resources/embedded_resource_loader.h"
 #include "resources/file_resource_loader.h"
@@ -484,6 +485,20 @@ auto Game::load_scene() -> void
         }
     }
 
+    for (auto x = 0zu; x < 10zu; ++x)
+    {
+        for (auto y = 0zu; y < 10zu; ++y)
+        {
+            ps.create_box(
+                {.min = {-0.1f}, .max = {0.1f}},
+                {x * 0.2f + 1.0f, y * 0.2f + 0.1f, -5.0f},
+                BroadPhaseLayer::DYNAMIC,
+                ObjectLayer::PROP,
+                MotionType::DYNAMIC,
+                {});
+        }
+    }
+
     pulse_light(alert_light);
 
     auto gun = Gun{load_gun_description()};
@@ -683,22 +698,37 @@ auto Game::update() -> bool
             if (intersection->distance < max_distance)
             {
                 const auto rb = ps[intersection->body];
-                const auto hit_enemy = rb && rb->object_layer() == ObjectLayer::HIT_BOX;
-
-                if (!hit_enemy)
+                if (!rb)
                 {
-                    scene_->add_decal(
-                        {intersection->position,
-                         {0.05f, 0.01f, 0.05f},
-                         Quaternion{{0.0f, 1.0f, 0.0f}, intersection->normal} *
-                             Quaternion{{0.0f, 1.0f, 0.0f}, random::rand_real(0.0f, 2.0f * std::numbers::pi_v<float>)}},
-                        random::rand_element(textures));
+                    continue;
                 }
-                else
+
+                switch (rb->object_layer())
                 {
-                    if (const auto enemy = enemy_manager_[intersection->entity]; enemy)
+                    using enum ObjectLayer;
+                    case HIT_BOX:
                     {
-                        enemy->hit(bullet_ray, *intersection);
+                        if (const auto enemy = enemy_manager_[intersection->entity]; enemy)
+                        {
+                            enemy->hit(bullet_ray, *intersection);
+                        }
+                        break;
+                    }
+                    case PROP:
+                    {
+                        rb->apply_impulse(bullet_ray.direction * 3.0f, intersection->position);
+                        break;
+                    }
+                    default:
+                    {
+                        scene_->add_decal(
+                            {intersection->position,
+                             {0.05f, 0.01f, 0.05f},
+                             Quaternion{{0.0f, 1.0f, 0.0f}, intersection->normal} *
+                                 Quaternion{
+                                     {0.0f, 1.0f, 0.0f}, random::rand_real(0.0f, 2.0f * std::numbers::pi_v<float>)}},
+                            random::rand_element(textures));
+                        break;
                     }
                 }
 
