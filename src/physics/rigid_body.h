@@ -46,6 +46,7 @@ class RigidBody
     auto user_data() const -> std::uint64_t;
     auto object_layer() const -> ObjectLayer;
     auto motion_type() const -> MotionType;
+    auto set_state(ObjectLayer object_layer, MotionType motion_type) -> void;
 
   private:
     auto update_transforms(const Transform &local, const Transform &parent) -> void;

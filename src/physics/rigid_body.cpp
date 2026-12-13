@@ -92,6 +92,15 @@ auto RigidBody::motion_type() const -> MotionType
     return motion_type_;
 }
 
+auto RigidBody::set_state(ObjectLayer object_layer, MotionType motion_type) -> void
+{
+    object_layer_ = object_layer;
+    motion_type_ = motion_type;
+
+    body_interface_->SetObjectLayer(body_id_, static_cast<::JPH::ObjectLayer>(object_layer));
+    body_interface_->SetMotionType(body_id_, to_jolt(motion_type), ::JPH::EActivation::Activate);
+}
+
 auto RigidBody::update_transforms(const Transform &local, const Transform &parent) -> void
 {
     const auto world_transform = parent * local;
