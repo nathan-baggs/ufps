@@ -171,7 +171,7 @@ auto EnemyManager::update(Duration delta) -> void
                         const auto start = Transform{model * parent_transforms[index]}.position;
                         const auto bone_cone = Cone{.origin = end, .extent = start - end, .theta = 0.2f};
 
-                        dl.push_cone(bone_cone, colours::grey, false, DebugLayerType::DEFAULT);
+                        dl.push_cone(bone_cone, colours::grey, DebugType::SKELETON, false);
                     }
                 }
             }

@@ -621,10 +621,7 @@ auto Game::update() -> bool
     const auto &[em, ps, pm, am, dl] =
         services<EntityManager, PhysicsSystem, ParticleManager, AudioManager, DebugLayer>();
 
-    if (debug_mode_)
-    {
-        ps.draw_debug(view_actor_->transform().position);
-    }
+    ps.draw_debug(view_actor_->transform().position, debug_mode_);
 
     update_actor_->update(delta_);
 
@@ -650,10 +647,8 @@ auto Game::update() -> bool
         }
     }
 
-    dl.push_cone(fire_cone, fire_cone_colour, true, DebugLayerType::DEFAULT);
-    dl.push_cone(fire_cone, fire_cone_colour, false, DebugLayerType::DEBUG);
-    dl.push_cone(max_fire_cone, colours::magenta, true, DebugLayerType::DEFAULT);
-    dl.push_cone(max_fire_cone, colours::magenta, false, DebugLayerType::DEBUG);
+    dl.push_cone(fire_cone, fire_cone_colour, DebugType::GUN_CONE, true);
+    dl.push_cone(max_fire_cone, colours::magenta, DebugType::GUN_CONE, false);
 
     if (!update_game_)
     {
@@ -769,6 +764,8 @@ auto Game::frame_end() -> bool
 
     delta_ = std::chrono::duration_cast<Duration>(Clock::now() - start_time_);
     start_time_ = Clock::now();
+
+    service<DebugLayer>().clear();
 
     return true;
 }

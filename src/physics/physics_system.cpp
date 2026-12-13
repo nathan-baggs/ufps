@@ -318,15 +318,53 @@ auto PhysicsSystem::update() -> void
     physics_system_.Update(1.0f / 60.f, 1, &temp_allocator_, &job_system_);
 }
 
-auto PhysicsSystem::draw_debug(const Vector3 &position) -> void
+auto PhysicsSystem::draw_debug(const Vector3 &position, bool debug_mode) -> void
 {
+    auto &dl = service<DebugLayer>();
+
+    const auto should_draw = [&](DebugType type)
+    {
+        const auto layer_type = dl.layer_type(type);
+
+        switch (layer_type)
+        {
+            using enum DebugLayerType;
+
+            case NONE: return false;
+            case ALL: return true;
+            case DEFAULT: return debug_mode == false;
+            case DEBUG: return debug_mode == true;
+        }
+
+        return false;
+    };
+
     if (debug_renderer_)
     {
         debug_renderer_->SetCameraPos(to_jolt(position));
 
         static const auto settings = ::JPH::BodyManager::DrawSettings{};
-        physics_system_.DrawBodies(
-            settings, std::addressof(*debug_renderer_), std::addressof(ignore_layer_draw_filter_));
+
+        if (should_draw(DebugType::PHYSICS))
+        {
+            auto filter = SelectLayerDrawFilter{ObjectLayer::WORLD_COLLIDERS};
+            debug_renderer_->debug_type = DebugType::PHYSICS;
+            physics_system_.DrawBodies(settings, std::addressof(*debug_renderer_), std::addressof(filter));
+        }
+
+        if (should_draw(DebugType::CHARACTER_CONTROLLER))
+        {
+            auto filter = SelectLayerDrawFilter{ObjectLayer::PLAYER};
+            debug_renderer_->debug_type = DebugType::CHARACTER_CONTROLLER;
+            physics_system_.DrawBodies(settings, std::addressof(*debug_renderer_), std::addressof(filter));
+        }
+
+        if (should_draw(DebugType::HIT_BOX))
+        {
+            auto filter = SelectLayerDrawFilter{ObjectLayer::ENEMIES};
+            debug_renderer_->debug_type = DebugType::HIT_BOX;
+            physics_system_.DrawBodies(settings, std::addressof(*debug_renderer_), std::addressof(filter));
+        }
 
         for (auto &controller : character_controllers_.data())
         {
@@ -399,5 +437,4 @@ auto PhysicsSystem::sweep(const Vector3 &start, const Vector3 &end, float sphere
 
     return collector.HadHit();
 }
-
 }

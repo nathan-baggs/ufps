@@ -134,6 +134,7 @@ auto VirtualCharacterController::set_jump_strength(float jump_strength) -> void
 
 auto VirtualCharacterController::debug_draw(PhysicsDebugRenderer &renderer) -> void
 {
+    renderer.debug_type = DebugType::CHARACTER_CONTROLLER;
     character_->GetShape()->Draw(
         std::addressof(renderer),
         character_->GetCenterOfMassTransform(),

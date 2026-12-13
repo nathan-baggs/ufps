@@ -58,7 +58,7 @@ Enemy::Enemy(
     , health_{max_health_}
     , character_controller_handle_{character_controller_handle}
     , player_{player}
-    , state_{State::ROAMING}
+    , state_{State::IDLE}
     , route_{}
     , current_route_{}
 {
@@ -119,8 +119,7 @@ auto Enemy::update(Duration) -> void
             walk_direction.y = 0.0f;
             controller->set_walk_direction(walk_direction);
 
-            dl.push_route(route_, transform.position.y, DebugLayerType::DEFAULT);
-            dl.push_route(route_, transform.position.y, DebugLayerType::DEBUG);
+            dl.push_route(route_, transform.position.y, DebugType::NAV_MESH);
 
             if (Vector3::distance(transform.position, current_route_.front().position) < 0.1f)
             {
