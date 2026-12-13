@@ -83,6 +83,7 @@ auto EnemyManager::spawn(
                 (model * local).position,
                 BroadPhaseLayer::STATIC,
                 ObjectLayer::ENEMIES,
+                MotionType::STATIC,
                 enemy_entity);
 
             auto rb = ps[rb_handle];

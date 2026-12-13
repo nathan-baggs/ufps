@@ -1096,6 +1096,7 @@ auto DebugRenderer::draw_inspector(Scene &scene) -> void
                     entity->transform().position,
                     BroadPhaseLayer::STATIC,
                     ObjectLayer::WORLD_COLLIDERS,
+                    MotionType::STATIC,
                     *selected_entity);
                 entity->add_rigid_body(body);
                 selected_ = body;

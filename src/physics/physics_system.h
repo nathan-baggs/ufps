@@ -48,10 +48,14 @@ class PhysicsSystem : public ::JPH::ContactListener
         const Vector3 &position,
         BroadPhaseLayer broad_phase_layer,
         ObjectLayer object_layer,
+        MotionType motion_type,
         EntityHandle entity) -> RigidBodyHandle;
 
-    auto create_meshes(BroadPhaseLayer broad_phase_layer, ObjectLayer object_layer, EntityHandle entity_handle)
-        -> std::vector<RigidBodyHandle>;
+    auto create_meshes(
+        BroadPhaseLayer broad_phase_layer,
+        ObjectLayer object_layer,
+        MotionType motion_type,
+        EntityHandle entity_handle) -> std::vector<RigidBodyHandle>;
 
     auto create_rigid_body(const RigidBody::Description &description, EntityHandle entity) -> RigidBodyHandle;
 

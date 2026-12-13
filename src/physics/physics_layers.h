@@ -17,4 +17,10 @@ enum class ObjectLayer
     ENEMIES,
 };
 
+enum class MotionType
+{
+    STATIC,
+    DYNAMIC,
+};
+
 }

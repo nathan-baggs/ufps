@@ -19,13 +19,15 @@ class RigidBody
         Vector3 applied_scale;
         BroadPhaseLayer broad_phase_layer;
         ObjectLayer object_layer;
+        MotionType motion_type;
     };
 
     RigidBody(
         ::JPH::BodyID body_id,
         ::JPH::BodyInterface *body_interface,
         BroadPhaseLayer broad_phase_layer,
-        ObjectLayer object_layer);
+        ObjectLayer object_layer,
+        MotionType motion_type);
 
     RigidBody(const RigidBody &) = delete;
     auto operator=(const RigidBody &) -> RigidBody & = delete;
@@ -42,6 +44,7 @@ class RigidBody
     auto native_handle() const -> ::JPH::BodyID;
     auto user_data() const -> std::uint64_t;
     auto object_layer() const -> ObjectLayer;
+    auto motion_type() const -> MotionType;
 
   private:
     auto update_transforms(const Transform &local, const Transform &parent) -> void;
@@ -54,6 +57,7 @@ class RigidBody
     Vector3 applied_scale_;
     BroadPhaseLayer broad_phase_layer_;
     ObjectLayer object_layer_;
+    MotionType motion_type_;
 };
 
 using RigidBodyHandle = SparseSet<RigidBody>::handle_type;

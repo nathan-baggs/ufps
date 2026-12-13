@@ -45,11 +45,11 @@ auto to_activation(ufps::BroadPhaseLayer layer) -> ::JPH::EActivation
     throw ufps::Exception("unknown layer type: {}", layer);
 }
 
-auto to_motion(ufps::BroadPhaseLayer layer) -> ::JPH::EMotionType
+auto to_jolt(ufps::MotionType layer) -> ::JPH::EMotionType
 {
     switch (layer)
     {
-        using enum ufps::BroadPhaseLayer;
+        using enum ufps::MotionType;
         case STATIC: return ::JPH::EMotionType::Static;
         case DYNAMIC: return ::JPH::EMotionType::Dynamic;
     }
@@ -127,6 +127,7 @@ auto PhysicsSystem::create_box(
     const Vector3 &position,
     BroadPhaseLayer broad_phase_layer,
     ObjectLayer object_layer,
+    MotionType motion_type,
     EntityHandle entity) -> RigidBodyHandle
 {
     const auto half_extents =
@@ -147,7 +148,7 @@ auto PhysicsSystem::create_box(
         box,
         to_jolt(position),
         ::JPH::Quat::sIdentity(),
-        to_motion(broad_phase_layer),
+        ::to_jolt(motion_type),
         static_cast<::JPH::ObjectLayer>(object_layer)};
     body_settings.mAllowDynamicOrKinematic = true;
     auto &interface = physics_system_.GetBodyInterface();
@@ -155,7 +156,7 @@ auto PhysicsSystem::create_box(
     const auto body_id = interface.CreateAndAddBody(body_settings, to_activation(broad_phase_layer));
     contract_assert(!body_id.IsInvalid());
 
-    auto rb = rigid_bodies_.emplace(body_id, std::addressof(interface), broad_phase_layer, object_layer);
+    auto rb = rigid_bodies_.emplace(body_id, std::addressof(interface), broad_phase_layer, object_layer, motion_type);
 
     static_assert(sizeof(HandlePair) == sizeof(std::uint64_t));
 
@@ -172,6 +173,7 @@ auto PhysicsSystem::create_box(
 auto PhysicsSystem::create_meshes(
     BroadPhaseLayer broad_phase_layer,
     ObjectLayer object_layer,
+    MotionType motion_type,
     EntityHandle entity_handle) -> std::vector<RigidBodyHandle>
 {
     auto handles = std::vector<RigidBodyHandle>();
@@ -225,14 +227,15 @@ auto PhysicsSystem::create_meshes(
             shape,
             to_jolt(entity->transform().position),
             ::JPH::Quat::sIdentity(),
-            to_motion(broad_phase_layer),
+            ::to_jolt(motion_type),
             static_cast<::JPH::ObjectLayer>(object_layer)};
         auto &interface = physics_system_.GetBodyInterface();
 
         const auto body_id = interface.CreateAndAddBody(body_settings, to_activation(broad_phase_layer));
         contract_assert(!body_id.IsInvalid());
 
-        auto rb = rigid_bodies_.emplace(body_id, std::addressof(interface), broad_phase_layer, object_layer);
+        auto rb =
+            rigid_bodies_.emplace(body_id, std::addressof(interface), broad_phase_layer, object_layer, motion_type);
 
         static_assert(sizeof(HandlePair) == sizeof(std::uint64_t));
 
@@ -251,7 +254,12 @@ auto PhysicsSystem::create_rigid_body(const RigidBody::Description &description,
 {
     const auto transform = Transform{description.local_transform};
     const auto handle = create_box(
-        {{-1.0f}, {1.0f}}, transform.position, description.broad_phase_layer, description.object_layer, entity);
+        {{-1.0f}, {1.0f}},
+        transform.position,
+        description.broad_phase_layer,
+        description.object_layer,
+        description.motion_type,
+        entity);
 
     rigid_bodies_[handle]->set_local_transform(transform);
 

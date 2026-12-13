@@ -12,7 +12,8 @@ RigidBody::RigidBody(
     ::JPH::BodyID body_id,
     ::JPH::BodyInterface *body_interface,
     BroadPhaseLayer broad_phase_layer,
-    ObjectLayer object_layer)
+    ObjectLayer object_layer,
+    MotionType motion_type)
     : body_id_{body_id}
     , body_interface_{body_interface}
     , original_shape_{body_interface_->GetShape(body_id_)}
@@ -21,6 +22,7 @@ RigidBody::RigidBody(
     , applied_scale_{1.0f}
     , broad_phase_layer_{broad_phase_layer}
     , object_layer_{object_layer}
+    , motion_type_{motion_type}
 {
 }
 
@@ -61,6 +63,7 @@ auto RigidBody::description() const -> Description
         .applied_scale = applied_scale_,
         .broad_phase_layer = broad_phase_layer_,
         .object_layer = object_layer_,
+        .motion_type = motion_type_,
     };
 }
 
@@ -77,6 +80,11 @@ auto RigidBody::user_data() const -> std::uint64_t
 auto RigidBody::object_layer() const -> ObjectLayer
 {
     return object_layer_;
+}
+
+auto RigidBody::motion_type() const -> MotionType
+{
+    return motion_type_;
 }
 
 auto RigidBody::update_transforms(const Transform &local, const Transform &parent) -> void
