@@ -60,6 +60,8 @@
 #include "maths/quaternion.h"
 #include "maths/ray.h"
 #include "maths/vector3.h"
+#include "physics_layers.h"
+#include "utils/formatter.h"
 
 namespace ufps
 {
@@ -97,6 +99,18 @@ constexpr auto to_jolt(Quaternion q) -> ::JPH::Quat
 constexpr auto to_jolt(const Ray &ray, float distance = 600.0f) -> ::JPH::RRayCast
 {
     return {to_jolt(ray.origin), to_jolt(ray.direction * distance)};
+}
+
+constexpr auto to_jolt(MotionType layer) -> ::JPH::EMotionType
+{
+    switch (layer)
+    {
+        using enum MotionType;
+        case STATIC: return ::JPH::EMotionType::Static;
+        case DYNAMIC: return ::JPH::EMotionType::Dynamic;
+    }
+
+    throw Exception("unknown layer type: {}", layer);
 }
 
 }
