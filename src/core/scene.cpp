@@ -72,8 +72,8 @@ Scene::Scene(const Description &description)
 
         if (entity_description.can_intersect_ray)
         {
-            new_entity->set_ray_intersect_rigid_bodies(ps.create_meshes(
-                BroadPhaseLayer::STATIC, ObjectLayer::LEVEL_GEOMETRY, MotionType::STATIC, new_entity_handle));
+            new_entity->set_ray_intersect_rigid_bodies(
+                ps.create_meshes(ObjectLayer::LEVEL_GEOMETRY, MotionType::STATIC, new_entity_handle));
         }
 
         if (entity_description.camera)

@@ -81,7 +81,6 @@ auto EnemyManager::spawn(
             const auto rb_handle = ps.create_box(
                 {.min = -half, .max = half},
                 (model * local).position,
-                BroadPhaseLayer::STATIC,
                 ObjectLayer::HIT_BOX,
                 MotionType::STATIC,
                 enemy_entity);

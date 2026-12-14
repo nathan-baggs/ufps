@@ -11,7 +11,6 @@ namespace ufps
 RigidBody::RigidBody(
     ::JPH::BodyID body_id,
     ::JPH::BodyInterface *body_interface,
-    BroadPhaseLayer broad_phase_layer,
     ObjectLayer object_layer,
     MotionType motion_type)
     : body_id_{body_id}
@@ -20,7 +19,6 @@ RigidBody::RigidBody(
     , local_transform_{{}, {1.0f}, {}}
     , parent_transform_{{}, {1.0f}, {}}
     , applied_scale_{1.0f}
-    , broad_phase_layer_{broad_phase_layer}
     , object_layer_{object_layer}
     , motion_type_{motion_type}
 {
@@ -66,7 +64,6 @@ auto RigidBody::description() const -> Description
     return {
         .local_transform = local_transform_,
         .applied_scale = applied_scale_,
-        .broad_phase_layer = broad_phase_layer_,
         .object_layer = object_layer_,
         .motion_type = motion_type_,
     };

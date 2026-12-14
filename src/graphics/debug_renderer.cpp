@@ -1095,7 +1095,6 @@ auto DebugRenderer::draw_inspector(Scene &scene) -> void
                 const auto body = ps.create_box(
                     {{-1.0f}, {1.0f}},
                     entity->transform().position,
-                    BroadPhaseLayer::STATIC,
                     ObjectLayer::WORLD_COLLIDERS,
                     MotionType::STATIC,
                     *selected_entity);

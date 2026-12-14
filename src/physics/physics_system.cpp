@@ -33,11 +33,11 @@ struct HandlePair
     ufps::RigidBodyHandle body;
 };
 
-auto to_activation(ufps::BroadPhaseLayer layer) -> ::JPH::EActivation
+auto to_activation(ufps::MotionType layer) -> ::JPH::EActivation
 {
     switch (layer)
     {
-        using enum ufps::BroadPhaseLayer;
+        using enum ufps::MotionType;
         case STATIC: return ::JPH::EActivation::DontActivate;
         case DYNAMIC: return ::JPH::EActivation::Activate;
     }
@@ -113,7 +113,6 @@ PhysicsSystem::PhysicsSystem(DebugRenderMode debug_render_mode)
 auto PhysicsSystem::create_box(
     const AABB &aabb,
     const Vector3 &position,
-    BroadPhaseLayer broad_phase_layer,
     ObjectLayer object_layer,
     MotionType motion_type,
     EntityHandle entity) -> RigidBodyHandle
@@ -141,10 +140,10 @@ auto PhysicsSystem::create_box(
     body_settings.mAllowDynamicOrKinematic = true;
     auto &interface = physics_system_.GetBodyInterface();
 
-    const auto body_id = interface.CreateAndAddBody(body_settings, to_activation(broad_phase_layer));
+    const auto body_id = interface.CreateAndAddBody(body_settings, to_activation(motion_type));
     contract_assert(!body_id.IsInvalid());
 
-    auto rb = rigid_bodies_.emplace(body_id, std::addressof(interface), broad_phase_layer, object_layer, motion_type);
+    auto rb = rigid_bodies_.emplace(body_id, std::addressof(interface), object_layer, motion_type);
 
     static_assert(sizeof(HandlePair) == sizeof(std::uint64_t));
 
@@ -158,11 +157,8 @@ auto PhysicsSystem::create_box(
     return rb;
 }
 
-auto PhysicsSystem::create_meshes(
-    BroadPhaseLayer broad_phase_layer,
-    ObjectLayer object_layer,
-    MotionType motion_type,
-    EntityHandle entity_handle) -> std::vector<RigidBodyHandle>
+auto PhysicsSystem::create_meshes(ObjectLayer object_layer, MotionType motion_type, EntityHandle entity_handle)
+    -> std::vector<RigidBodyHandle>
 {
     auto handles = std::vector<RigidBodyHandle>();
 
@@ -219,11 +215,10 @@ auto PhysicsSystem::create_meshes(
             static_cast<::JPH::ObjectLayer>(object_layer)};
         auto &interface = physics_system_.GetBodyInterface();
 
-        const auto body_id = interface.CreateAndAddBody(body_settings, to_activation(broad_phase_layer));
+        const auto body_id = interface.CreateAndAddBody(body_settings, to_activation(motion_type));
         contract_assert(!body_id.IsInvalid());
 
-        auto rb =
-            rigid_bodies_.emplace(body_id, std::addressof(interface), broad_phase_layer, object_layer, motion_type);
+        auto rb = rigid_bodies_.emplace(body_id, std::addressof(interface), object_layer, motion_type);
 
         static_assert(sizeof(HandlePair) == sizeof(std::uint64_t));
 
@@ -241,13 +236,8 @@ auto PhysicsSystem::create_meshes(
 auto PhysicsSystem::create_rigid_body(const RigidBody::Description &description, EntityHandle entity) -> RigidBodyHandle
 {
     const auto transform = Transform{description.local_transform};
-    const auto handle = create_box(
-        {{-1.0f}, {1.0f}},
-        transform.position,
-        description.broad_phase_layer,
-        description.object_layer,
-        description.motion_type,
-        entity);
+    const auto handle =
+        create_box({{-1.0f}, {1.0f}}, transform.position, description.object_layer, description.motion_type, entity);
 
     rigid_bodies_[handle]->set_local_transform(transform);
 

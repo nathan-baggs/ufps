@@ -492,7 +492,6 @@ auto Game::load_scene() -> void
             ps.create_box(
                 {.min = {-0.1f}, .max = {0.1f}},
                 {x * 0.2f + 1.0f, y * 0.2f + 0.1f, -5.0f},
-                BroadPhaseLayer::DYNAMIC,
                 ObjectLayer::PROP,
                 MotionType::DYNAMIC,
                 {});

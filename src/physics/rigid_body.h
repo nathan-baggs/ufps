@@ -17,7 +17,6 @@ class RigidBody
     {
         Matrix4 local_transform;
         Vector3 applied_scale;
-        BroadPhaseLayer broad_phase_layer;
         ObjectLayer object_layer;
         MotionType motion_type;
     };
@@ -25,7 +24,6 @@ class RigidBody
     RigidBody(
         ::JPH::BodyID body_id,
         ::JPH::BodyInterface *body_interface,
-        BroadPhaseLayer broad_phase_layer,
         ObjectLayer object_layer,
         MotionType motion_type);
 
@@ -57,7 +55,6 @@ class RigidBody
     Transform local_transform_;
     Transform parent_transform_;
     Vector3 applied_scale_;
-    BroadPhaseLayer broad_phase_layer_;
     ObjectLayer object_layer_;
     MotionType motion_type_;
 };
