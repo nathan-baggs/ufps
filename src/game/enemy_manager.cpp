@@ -50,6 +50,31 @@ auto EnemyManager::spawn(
     enemy->play_animation("Armature|Running", AnimationController::PlayMode::LOOP);
     enemy->update(0ms);
 
+    static const auto hit_boxes = StringMap<Vector3>{
+        {"ball_l", {1.0f}},
+        {"ball_r", {1.0f}},
+        {"calf_l", {1.0f}},
+        {"calf_r", {1.0f}},
+        {"clavicle_l", {1.0f}},
+        {"clavicle_r", {1.0f}},
+        {"foot_l", {1.0f}},
+        {"foot_r", {1.0f}},
+        {"hand_l", {1.0f}},
+        {"hand_r", {1.0f}},
+        {"head", {2.0f}},
+        {"lowerarm_l", {1.0f}},
+        {"lowerarm_r", {1.0f}},
+        {"lowerarm_twist_01_l", {1.0f}},
+        {"lowerarm_twist_01_r", {1.0f}},
+        {"spine_01", {2.0f}},
+        {"spine_02", {2.0f}},
+        {"spine_03", {2.0f}},
+        {"thigh_l", {1.0f}},
+        {"thigh_r", {1.0f}},
+        {"upperarm_l", {1.0f}},
+        {"upperarm_r", {1.0f}},
+    };
+
     for (const auto render_entity_handle : enemy->render_entities())
     {
         const auto render_entity = rem[render_entity_handle];
@@ -68,28 +93,33 @@ auto EnemyManager::spawn(
 
         for (const auto &[index, node] : std::views::enumerate(nodes) | std::views::drop(1zu))
         {
-            const auto parent_index = *node.parent;
-            const auto &parent = parent_transforms[parent_index];
-            bind_poses[index] = parent * node.bind_local;
+            const auto hit_box = hit_boxes.find(node.name);
+            if (hit_box != std::ranges::cend(hit_boxes))
+            {
+                const auto parent_index = *node.parent;
+                const auto &parent = parent_transforms[parent_index];
+                bind_poses[index] = parent * node.bind_local;
 
-            const auto length =
-                Vector3::distance(parent_transforms[parent_index].position, parent_transforms[index].position);
-            const auto half = Vector3{0.5f * std::max(length, 0.01f), 0.05f, 0.05f};
-            const auto local = bone_hitbox(parent_transforms[parent_index].position, parent_transforms[index].position);
+                const auto length =
+                    Vector3::distance(parent_transforms[parent_index].position, parent_transforms[index].position);
+                const auto half = Vector3{0.5f * std::max(length, 0.01f), 0.05f, 0.05f} * hit_box->second;
+                const auto local =
+                    bone_hitbox(parent_transforms[parent_index].position, parent_transforms[index].position);
 
-            const auto rb_handle = ps.create_box(
-                {.min = -half, .max = half},
-                (model * local).position,
-                ObjectLayer::HIT_BOX,
-                MotionType::STATIC,
-                enemy_entity);
+                const auto rb_handle = ps.create_box(
+                    {.min = -half, .max = half},
+                    (model * local).position,
+                    ObjectLayer::HIT_BOX,
+                    MotionType::STATIC,
+                    enemy_entity);
 
-            auto rb = ps[rb_handle];
-            contract_assert(rb);
+                auto rb = ps[rb_handle];
+                contract_assert(rb);
 
-            rb->set_parent_transform(model);
-            rb->set_local_transform(local);
-            enemy->add_hit_box(render_entity_handle, node.name, rb_handle);
+                rb->set_parent_transform(model);
+                rb->set_local_transform(local);
+                enemy->add_hit_box(render_entity_handle, node.name, rb_handle);
+            }
         }
     }
 

@@ -8,6 +8,7 @@
 #include "core/entity_manager.h"
 #include "core/light_manager.h"
 #include "core/service_locator.h"
+#include "maths/matrix4.h"
 #include "maths/transform.h"
 #include "maths/utils.h"
 #include "physics/physics_layers.h"
@@ -379,14 +380,18 @@ auto Entity::update(Duration delta) -> void
         }
         else if (!std::ranges::empty(ragdoll_rigid_bodies))
         {
-            const auto ragdoll_transforms = ragdoll_rigid_bodies |
-                                            std::views::transform(
-                                                [&](const auto &e)
-                                                {
-                                                    const auto rb = ps[e];
-                                                    return rb ? rb->transform() : Transform{};
-                                                }) |
-                                            std::ranges::to<std::vector>();
+
+            const auto parent_transforms = controller->parent_transforms();
+            const auto ragdoll_transforms =
+                std::views::enumerate(ragdoll_rigid_bodies) |
+                std::views::transform(
+                    [&](const auto &e)
+                    {
+                        const auto &[index, handle] = e;
+                        const auto rb = ps[handle];
+                        return rb ? Transform{Matrix4::invert(transform_)} * rb->transform() : parent_transforms[index];
+                    }) |
+                std::ranges::to<std::vector>();
 
             controller->set_parent_transforms(ragdoll_transforms);
         }
@@ -435,8 +440,6 @@ auto Entity::enable_ragdoll() -> void
 
         ragdoll_rigid_bodies = std::exchange(hit_boxes, std::vector<RigidBodyHandle>{});
     }
-
-    transform_ = {};
 }
 
 }
