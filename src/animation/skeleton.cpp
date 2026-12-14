@@ -57,6 +57,14 @@ auto Skeleton::node(std::size_t index) const -> const Node &
     return nodes_[index];
 }
 
+auto Skeleton::node_index(std::string_view name) const -> std::optional<std::size_t>
+{
+    const auto node = std::ranges::find(nodes_, name, &Node::name);
+    return node == std::ranges::cend(nodes_)
+               ? std::nullopt
+               : std::make_optional(std::ranges::distance(std::ranges::cbegin(nodes_), node));
+}
+
 auto Skeleton::nodes() const -> std::span<const Node>
 {
     return nodes_;

@@ -43,6 +43,8 @@ class Skeleton
     auto node(std::size_t index) const -> const Node & //
         pre(index < std::ranges::size(nodes_));
 
+    auto node_index(std::string_view name) const -> std::optional<std::size_t>;
+
     auto nodes() const -> std::span<const Node>;
 
     auto validate() const -> bool;

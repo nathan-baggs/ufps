@@ -31,8 +31,8 @@ class AnimationController
     constexpr auto parent_transforms() const -> std::span<const Transform>;
 
     constexpr auto set_parent_transforms(std::span<const Transform> transforms) -> void //
-        pre(is_manual_);
-    // pre(std::ranges::size(transforms) - 1zu == std::ranges::size(parent_transforms_));
+        pre(is_manual_)                                                                 //
+        pre(std::ranges::size(transforms) == std::ranges::size(parent_transforms_));
 
     constexpr auto enable_manual() -> void;
 
@@ -125,10 +125,10 @@ constexpr auto AnimationController::parent_transforms() const -> std::span<const
 
 constexpr auto AnimationController::set_parent_transforms(std::span<const Transform> transforms) -> void
 {
-    std::ranges::copy(transforms, std::ranges::begin(parent_transforms_) + 1zu);
+    std::ranges::copy(transforms, std::ranges::begin(parent_transforms_));
     bone_data_.front() = {};
 
-    for (const auto &[index, node] : std::views::enumerate(skeleton_->nodes()) | std::views::drop(1zu))
+    for (const auto &[index, node] : std::views::enumerate(skeleton_->nodes()))
     {
         bone_data_[index] = parent_transforms_[index] * node.inverse_bind;
     }

@@ -87,6 +87,9 @@ class Entity
 
     auto set_hit_boxes(RenderEntityHandle handle, std::vector<RigidBodyHandle> handles) -> void;
 
+    auto add_hit_box(RenderEntityHandle render_entity_handle, std::string_view bone, RigidBodyHandle rigid_body_handle)
+        -> void;
+
     auto rigid_bodies() -> std::span<RigidBodyHandle>;
 
     auto ray_intersect_rigid_bodies() -> std::span<RigidBodyHandle>;
@@ -114,6 +117,13 @@ class Entity
     auto enable_ragdoll() -> void;
 
   private:
+    struct AnimationData
+    {
+        std::optional<AnimationController> controller;
+        std::vector<RigidBodyHandle> hit_boxes;
+        std::vector<RigidBodyHandle> ragdoll_rigid_bodies;
+    };
+
     auto update_transforms(const Transform &local, const Transform &parent) -> void;
 
     auto set_parent_transform(const Transform &transform) -> void;
@@ -131,12 +141,7 @@ class Entity
     float emissive_strength_;
     std::vector<EntityHandle> children_;
     CameraHandle camera_;
-    std::unordered_map<RenderEntityHandle, AnimationController, SparseSet<RenderEntity>::HandleHash>
-        animation_controllers_;
-    std::unordered_map<RenderEntityHandle, std::vector<RigidBodyHandle>, SparseSet<RenderEntity>::HandleHash>
-        hit_boxes_;
-    std::unordered_map<RenderEntityHandle, std::vector<RigidBodyHandle>, SparseSet<RenderEntity>::HandleHash>
-        ragdoll_rigid_bodies_;
+    std::unordered_map<RenderEntityHandle, AnimationData, SparseSet<RenderEntity>::HandleHash> animation_data_;
     bool is_ragdoll_;
 };
 

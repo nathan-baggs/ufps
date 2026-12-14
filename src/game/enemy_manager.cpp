@@ -63,7 +63,6 @@ auto EnemyManager::spawn(
         const auto parent_transforms = enemy->parent_bone_transforms(render_entity_handle);
         const auto &model = enemy->transform();
 
-        auto hit_boxes = std::vector<RigidBodyHandle>{};
         auto bind_poses = std::vector<Transform>(std::ranges::size(nodes));
         bind_poses.front() = nodes.front().bind_local;
 
@@ -90,10 +89,8 @@ auto EnemyManager::spawn(
 
             rb->set_parent_transform(model);
             rb->set_local_transform(local);
-            hit_boxes.push_back(rb_handle);
+            enemy->add_hit_box(render_entity_handle, node.name, rb_handle);
         }
-
-        enemy->set_hit_boxes(render_entity_handle, std::move(hit_boxes));
     }
 
     scene.add(enemy_entity);
