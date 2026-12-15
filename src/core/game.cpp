@@ -644,9 +644,9 @@ auto Game::update() -> bool
     const auto &[em, ps, pm, am, dl] =
         services<EntityManager, PhysicsSystem, ParticleManager, AudioManager, DebugLayer>();
 
-    ps.draw_debug(view_actor_->transform().position, debug_mode_);
-
     update_actor_->update(delta_);
+
+    ps.draw_debug(view_actor_->transform().position, debug_mode_);
 
     auto fire_cone = player_actor_->gun().fire_cone();
     auto fire_cone_colour = colours::white;
@@ -663,6 +663,11 @@ auto Game::update() -> bool
             if (rb && rb->object_layer() == ObjectLayer::HIT_BOX)
             {
                 fire_cone_colour = colours::red;
+            }
+
+            if (rb && rb->object_layer() == ObjectLayer::PROP && gun_ray_intersection->distance < 5.0f)
+            {
+                fire_cone_colour = colours::blue;
             }
 
             fire_cone.extent = Vector3::normalise(fire_cone.extent) * Vector3{gun_ray_intersection->distance * 0.99f};

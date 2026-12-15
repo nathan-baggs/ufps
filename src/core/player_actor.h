@@ -10,6 +10,7 @@
 #include "events/input_map.h"
 #include "events/key.h"
 #include "maths/spring.h"
+#include "physics/rigid_body.h"
 #include "physics/virtual_character_controller.h"
 
 namespace ufps
@@ -48,5 +49,7 @@ class PlayerActor : public Actor
     float yaw_;
     float pitch_;
     std::vector<Ray> bullets_fired_;
+    RigidBodyHandle held_item_;
+    bool prev_right_click_;
 };
 }

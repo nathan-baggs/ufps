@@ -19,6 +19,7 @@
 #include "maths/spring.h"
 #include "maths/transform.h"
 #include "maths/vector3.h"
+#include "physics/physics_layers.h"
 #include "utils/error.h"
 
 using namespace std::literals;
@@ -75,6 +76,8 @@ PlayerActor::PlayerActor(
     , walk_sound_timer_{}
     , yaw_{std::numbers::pi_v<float>}
     , pitch_{}
+    , held_item_{}
+    , prev_right_click_{false}
 {
     service<CameraHandle>() = camera_;
 }
@@ -137,6 +140,50 @@ auto PlayerActor::update(Duration delta) -> void
     set_transform(new_transform);
 
     bullets_fired_ = gun_.update_bullets(delta, input_map_, *camera);
+
+    const auto right_click_pressed = input_map_.right_mouse_down && !prev_right_click_;
+    prev_right_click_ = input_map_.right_mouse_down;
+
+    if (held_item_)
+    {
+        const auto rb = ps[held_item_];
+        contract_assert(rb);
+
+        rb->warp(camera->position() + (camera->direction() * 2.0f));
+
+        if (input_map_.left_mouse_down)
+        {
+            rb->set_state(ObjectLayer::PROP, MotionType::DYNAMIC);
+            rb->apply_impulse(camera->direction() * 75.0f, rb->transform().position);
+            held_item_ = {};
+        }
+        else if (right_click_pressed)
+        {
+            rb->set_state(ObjectLayer::PROP, MotionType::DYNAMIC);
+            held_item_ = {};
+        }
+    }
+    else
+    {
+        if (right_click_pressed)
+        {
+            const auto ray = Ray{camera->position(), camera->direction()};
+            if (const auto intersection = ps.cast_ray(ray); intersection)
+            {
+                if (intersection->distance < 5.0f)
+                {
+                    if (const auto rb = ps[intersection->body]; rb)
+                    {
+                        if (rb->object_layer() == ObjectLayer::PROP)
+                        {
+                            rb->set_state(ObjectLayer::PROP, MotionType::STATIC);
+                            held_item_ = intersection->body;
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 auto PlayerActor::yield_bullets_fired() -> std::vector<Ray>
