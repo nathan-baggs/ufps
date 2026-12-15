@@ -54,6 +54,11 @@ auto RigidBody::set_parent_transform(const Transform &transform) -> void
     update_transforms(local_transform_, transform);
 }
 
+auto RigidBody::warp(const Vector3 &position) -> void
+{
+    body_interface_->SetPosition(body_id_, to_jolt(position), ::JPH::EActivation::Activate);
+}
+
 auto RigidBody::apply_impulse(const Vector3 &impulse, const Vector3 &point) -> void
 {
     body_interface_->AddImpulse(body_id_, to_jolt(impulse), to_jolt(point));
