@@ -7,10 +7,12 @@
 #include "core/camera_manager.h"
 #include "core/clock.h"
 #include "core/entity_manager.h"
+#include "core/light_manager.h"
 #include "core/render_entity_manager.h"
 #include "core/scene.h"
 #include "core/service_locator.h"
 #include "game/enemy.h"
+#include "graphics/colour.h"
 #include "graphics/debug_layer.h"
 #include "graphics/window.h"
 #include "maths/transform.h"
@@ -32,8 +34,8 @@ auto EnemyManager::spawn(
     Scene &scene,
     const Window &window) -> EnemyHandle
 {
-    const auto &[ps, cm, em, rem, sm] =
-        services<PhysicsSystem, CameraManager, EntityManager, RenderEntityManager, SkeletonManager>();
+    const auto &[ps, cm, em, rem, sm, lm] =
+        services<PhysicsSystem, CameraManager, EntityManager, RenderEntityManager, SkeletonManager, LightManager>();
 
     const auto enemy_camera_handle = cm.insert(
         {{},
@@ -124,6 +126,15 @@ auto EnemyManager::spawn(
     }
 
     scene.add(enemy_entity);
+
+    {
+        const auto enemy_light_entity = em.insert({"enemy_light", EntityType::DYNAMIC, {}, {}});
+        const auto light = lm.insert({{}, colours::white, 1.0f, 0.1f, 0.1f, 5.0f});
+        em[enemy_light_entity]->set_light(light);
+
+        enemy->attach_to_bone(enemy->render_entities()[1], "hand_l", enemy_light_entity);
+        scene.add(enemy_light_entity);
+    }
 
     log::debug("emplacing new enemy");
     return enemies_.emplace(enemy_entity, health, ps.create_virtual_character_controller(), player);
