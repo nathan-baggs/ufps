@@ -25,6 +25,8 @@ class Transform
     static constexpr auto interpolate(float t, const Transform &a, const Transform &b) -> Transform //
         pre(t >= 0.0f);
 
+    static constexpr auto invert(const Transform &transform) -> Transform;
+
     constexpr operator Matrix4() const;
 
     constexpr auto operator==(const Transform &) const -> bool = default;
@@ -134,6 +136,14 @@ constexpr auto Transform::interpolate(float t, const Transform &a, const Transfo
         Vector3::lerp(t, a.position, b.position),
         Vector3::lerp(t, a.scale, b.scale),
         Quaternion::slerp(t, a.rotation, b.rotation)};
+}
+
+constexpr auto Transform::invert(const Transform &transform) -> Transform
+{
+    const auto inv_rot =
+        Quaternion{-transform.rotation.x, -transform.rotation.y, -transform.rotation.z, transform.rotation.w};
+    const auto inv_scale = Vector3{1.0f / transform.scale.x};
+    return {Quaternion::rotate(inv_rot, -transform.position) * inv_scale, inv_scale, inv_rot};
 }
 
 constexpr Transform::operator Matrix4() const
