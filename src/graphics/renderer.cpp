@@ -88,7 +88,7 @@ auto create_render_target(
                 };
 
                 return ufps::Texture{
-                    colour_attachment_texture_data, std::format("{}_{}_texture", name, index), sampler};
+                    {colour_attachment_texture_data}, std::format("{}_{}_texture", name, index), sampler};
             }) |
         std::ranges::to<std::vector>();
 
@@ -111,7 +111,7 @@ auto create_render_target(
         .data = std::nullopt,
         .is_compressed = false,
     };
-    auto depth_texture = ufps::Texture{depth_texture_data, std::format("{}_depth_texture", name), sampler};
+    auto depth_texture = ufps::Texture{{depth_texture_data}, std::format("{}_depth_texture", name), sampler};
     const auto depth_texture_index = texture_manager.add(std::move(depth_texture));
 
     auto fb = ufps::FrameBuffer{
@@ -165,7 +165,7 @@ auto create_ssao_noise_texture(const ufps::Sampler &sampler) -> std::uint64_t
     };
 
     auto tex = ufps::Texture{
-        ssao_noise_texture_data,
+        {ssao_noise_texture_data},
         "ssao_noise_texture",
         sampler,
     };

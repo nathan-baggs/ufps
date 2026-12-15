@@ -42,34 +42,60 @@ auto to_opengl(ufps::TextureFormat format, bool include_size) -> ::GLenum
 namespace ufps
 {
 
-Texture::Texture(const TextureData &texture, const std::string &name, const Sampler &sampler)
+Texture::Texture(const std::vector<TextureData> &textures, const std::string &name, const Sampler &sampler)
+    : Texture{std::span<const TextureData>(std::ranges::cbegin(textures), std::ranges::cend(textures)), name, sampler}
+{
+}
+
+Texture::Texture(std::span<const TextureData> textures, const std::string &name, const Sampler &sampler)
     : handle_{0z, [](auto texture) { ::glDeleteTextures(1, &texture); }}
     , bindless_handle_{}
     , name_{name}
-    , width_{texture.width}
-    , height_{texture.height}
-
+    , width_{textures.front().width}
+    , height_{textures.front().height}
 {
+    const auto mip_count = std::ranges::size(textures);
+
     ::glCreateTextures(GL_TEXTURE_2D, 1, &handle_);
     ::glObjectLabel(GL_TEXTURE, handle_, name.length(), name.data());
-    ::glTextureStorage2D(handle_, 1, to_opengl(texture.format, true), texture.width, texture.height);
-    if (const auto &data = texture.data; data)
-    {
-        if (texture.is_compressed)
-        {
-            const auto size = ((width_ + 3u) / 4u) * ((height_ + 3) / 4u) * 16;
-            ::glCompressedTextureSubImage2D(
-                handle_, 0, 0, 0, texture.width, texture.height, to_opengl(texture.format, false), size, data->data());
-        }
-        else
-        {
-            const auto type = texture.format == TextureFormat::R16F || texture.format == TextureFormat::RGB16F ||
-                                      texture.format == TextureFormat::RGBA16F
-                                  ? GL_FLOAT
-                                  : GL_UNSIGNED_BYTE;
+    ::glTextureStorage2D(handle_, mip_count, to_opengl(textures.front().format, true), width_, height_);
 
-            ::glTextureSubImage2D(
-                handle_, 0, 0, 0, texture.width, texture.height, to_opengl(texture.format, false), type, data->data());
+    for (const auto &[index, texture] : std::views::enumerate(textures))
+    {
+        if (const auto &data = texture.data; data)
+        {
+            if (texture.is_compressed)
+            {
+                const auto size = ((texture.width + 3u) / 4u) * ((texture.height + 3) / 4u) * 16;
+                ::glCompressedTextureSubImage2D(
+                    handle_,
+                    index,
+                    0,
+                    0,
+                    texture.width,
+                    texture.height,
+                    to_opengl(texture.format, false),
+                    size,
+                    data->data());
+            }
+            else
+            {
+                const auto type = texture.format == TextureFormat::R16F || texture.format == TextureFormat::RGB16F ||
+                                          texture.format == TextureFormat::RGBA16F
+                                      ? GL_FLOAT
+                                      : GL_UNSIGNED_BYTE;
+
+                ::glTextureSubImage2D(
+                    handle_,
+                    index,
+                    0,
+                    0,
+                    texture.width,
+                    texture.height,
+                    to_opengl(texture.format, false),
+                    type,
+                    data->data());
+            }
         }
     }
 
@@ -109,5 +135,4 @@ auto Texture::height() const -> std::uint32_t
 {
     return height_;
 }
-
 }

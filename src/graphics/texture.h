@@ -14,7 +14,12 @@ namespace ufps
 class Texture
 {
   public:
-    Texture(const TextureData &texture, const std::string &name, const Sampler &sampler);
+    Texture(const std::vector<TextureData> &textures, const std::string &name, const Sampler &sampler) //
+        pre(!std::ranges::empty(textures));
+
+    Texture(std::span<const TextureData> textures, const std::string &name, const Sampler &sampler) //
+        pre(!std::ranges::empty(textures));
+
     ~Texture();
 
     Texture(Texture &&) = default;

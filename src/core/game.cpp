@@ -380,7 +380,7 @@ namespace ufps
 Game::Game()
     : window_{ufps::Window{ufps::WindowMode::WINDOWED, 3840, 2160, 0u, 0u}}
     , input_map_{}
-    , default_sampler_{ufps::FilterType::LINEAR, ufps::FilterType::LINEAR, ufps::WrapMode::REPEAT, ufps::WrapMode::REPEAT, "default_sampler"}
+    , default_sampler_{ufps::FilterType::LINEAR_MIPMAP, ufps::FilterType::LINEAR, ufps::WrapMode::REPEAT, ufps::WrapMode::REPEAT, "default_sampler"}
     , delta_{}
     , start_time_{}
     , scene_{}

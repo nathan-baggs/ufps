@@ -55,7 +55,7 @@ auto to_native_format(::DXGI_FORMAT format) -> ufps::TextureFormat
 
 namespace ufps
 {
-auto load_texture(DataBufferView image_data, bool is_srgb) -> TextureData
+auto load_texture(DataBufferView image_data, bool is_srgb) -> std::vector<TextureData>
 {
     auto width = int{};
     auto height = int{};
@@ -70,39 +70,55 @@ auto load_texture(DataBufferView image_data, bool is_srgb) -> TextureData
 
     if (std::ranges::equal(dds_magic, image_data | std::views::take(sizeof(dds_magic))))
     {
-        auto dds_header = DDS_HEADER{};
-        std::memcpy(&dds_header, image_data.data() + sizeof(dds_magic), sizeof(dds_header));
+        image_data = image_data.subspan(sizeof(dds_magic));
 
+        auto dds_header = DDS_HEADER{};
+        std::memcpy(&dds_header, image_data.data(), sizeof(dds_header));
         ensure(dds_header.dwSize == sizeof(dds_header), "invalid dds_header size: {}", dds_header.dwSize);
+
+        image_data = image_data.subspan(sizeof(dds_header));
+
+        const auto mip_count = dds_header.dwMipMapCount;
+
+        auto mips = std::vector<TextureData>{};
+        mips.reserve(mip_count);
+
+        auto dx10_header = std::optional<DDS_HEADER_DXT10>{};
+
         if (dds_header.ddspf.dwFourCC == 0x30315844)
         {
-            auto dx10_header = DDS_HEADER_DXT10{};
-            std::memcpy(&dx10_header, image_data.data() + sizeof(dds_magic) + sizeof(dds_header), sizeof(dx10_header));
+            dx10_header = DDS_HEADER_DXT10{};
+            std::memcpy(&dx10_header, image_data.data(), sizeof(dx10_header));
+            image_data = image_data.subspan(sizeof(*dx10_header));
+        }
 
-            return {
-                .width = static_cast<std::uint32_t>(dds_header.dwWidth),
-                .height = static_cast<std::uint32_t>(dds_header.dwHeight),
-                .format = to_native_format(dx10_header.dxgiFormat),
-                .data = image_data | std::views::drop(sizeof(dds_magic) + sizeof(dds_header) + sizeof(dx10_header)) |
-                        std::ranges::to<std::vector>(),
-                .is_compressed = true,
-            };
-        }
-        else if (dds_header.ddspf.dwFourCC == 0x55354342)
+        auto mip_width = static_cast<std::uint32_t>(dds_header.dwWidth);
+        auto mip_height = static_cast<std::uint32_t>(dds_header.dwHeight);
+
+        for (auto i = 0zu; i < mip_count; ++i)
         {
-            return {
-                .width = static_cast<std::uint32_t>(dds_header.dwWidth),
-                .height = static_cast<std::uint32_t>(dds_header.dwHeight),
-                .format = TextureFormat::BC5U,
-                .data = image_data | std::views::drop(sizeof(dds_magic) + sizeof(dds_header)) |
-                        std::ranges::to<std::vector>(),
+            const auto format = dx10_header.transform([](const auto &e) { return to_native_format(e.dxgiFormat); })
+                                    .value_or(TextureFormat::BC5U);
+
+            const auto blocks_x = std::max(1u, (mip_width + 3u) / 4u);
+            const auto blocks_y = std::max(1u, (mip_height + 3u) / 4u);
+
+            const auto mip_data = image_data.subspan(0zu, blocks_x * blocks_y * 16zu);
+
+            mips.push_back({
+                .width = mip_width,
+                .height = mip_height,
+                .format = format,
+                .data = mip_data | std::ranges::to<std::vector>(),
                 .is_compressed = true,
-            };
+            });
+
+            image_data = image_data.subspan(std::ranges::size(mip_data));
+            mip_width = std::max(1u, mip_width / 2u);
+            mip_height = std::max(1u, mip_height / 2u);
         }
-        else
-        {
-            throw ufps::Exception("unsupported dds format: {}", dds_header.ddspf.dwFourCC);
-        }
+
+        return mips;
     }
     else
     {
@@ -122,13 +138,14 @@ auto load_texture(DataBufferView image_data, bool is_srgb) -> TextureData
         const auto *ptr = reinterpret_cast<const std::byte *>(raw_data.get());
 
         return {
-            .width = static_cast<std::uint32_t>(width),
-            .height = static_cast<std::uint32_t>(height),
-            .format = channels_to_format(num_channels, is_srgb),
-            .data = {{ptr, ptr + width * height * num_channels}},
-            .is_compressed = false,
+            {
+                .width = static_cast<std::uint32_t>(width),
+                .height = static_cast<std::uint32_t>(height),
+                .format = channels_to_format(num_channels, is_srgb),
+                .data = {{ptr, ptr + width * height * num_channels}},
+                .is_compressed = false,
+            },
         };
     }
 }
-
 }
