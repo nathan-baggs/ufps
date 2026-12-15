@@ -113,7 +113,7 @@ auto Gun::update_bullets(Duration delta, const InputMap &input_map, const Camera
 
     shoot_timer_ += delta;
 
-    if (input_map.mouse_down)
+    if (input_map.left_mouse_down)
     {
         if (shoot_timer_ >= fire_rate_)
         {

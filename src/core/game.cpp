@@ -609,7 +609,16 @@ auto Game::pump_events() -> bool
                 }
                 else if constexpr (std::same_as<T, ufps::MouseButtonEvent>)
                 {
-                    input_map_.mouse_down = arg.state() == MouseButtonState::DOWN;
+                    if (arg.button() == MouseButton::LEFT)
+                    {
+                        input_map_.left_mouse_down = arg.state() == MouseButtonState::DOWN;
+                    }
+
+                    if (arg.button() == MouseButton::RIGHT)
+                    {
+                        input_map_.right_mouse_down = arg.state() == MouseButtonState::DOWN;
+                    }
+
                     renderer_->add_mouse_event(arg);
                 }
                 else if constexpr (std::same_as<T, ufps::MouseWheelEvent>)
