@@ -15,6 +15,12 @@ namespace ufps
 
 class AnimationController
 {
+    enum class TransformSource
+    {
+        KEYFRAME,
+        MANUAL
+    };
+
   public:
     enum class PlayMode
     {
@@ -34,7 +40,11 @@ class AnimationController
         pre(is_manual_)                                                                 //
         pre(std::ranges::size(transforms) == std::ranges::size(parent_transforms_));
 
-    constexpr auto enable_manual() -> void;
+    constexpr auto set_transform(std::size_t index, const Transform &wold_transform) -> void //
+        pre(is_manual_)                                                                      //
+        pre(index < std::ranges::size(parent_transforms_));
+
+    constexpr auto enable_manual(const Transform &model) -> void;
 
   private:
     Duration accumulated_;
@@ -45,6 +55,8 @@ class AnimationController
     std::size_t current_keyframe_;
     PlayMode play_mode_;
     bool is_manual_;
+    Transform world_to_model_;
+    std::vector<TransformSource> transform_source_;
 };
 
 constexpr AnimationController::AnimationController(
@@ -66,50 +78,64 @@ constexpr AnimationController::AnimationController(
 
 constexpr auto AnimationController::update(Duration delta) -> void
 {
-    if (is_manual_)
-    {
-        return;
-    }
-
     const auto frame_duration = animation_->frame_duration().count();
     const auto keyframes_count = animation_->keyframes_count();
 
-    if (play_mode_ == PlayMode::SINGLE && current_keyframe_ == keyframes_count - 1zu)
+    if (!is_manual_)
     {
-        return;
-    }
-
-    accumulated_ += delta;
-
-    while (accumulated_.count() >= frame_duration)
-    {
-        ++current_keyframe_;
-        accumulated_ -= animation_->frame_duration();
 
         if (play_mode_ == PlayMode::SINGLE && current_keyframe_ == keyframes_count - 1zu)
         {
-            break;
+            return;
         }
 
-        current_keyframe_ = current_keyframe_ % keyframes_count;
+        accumulated_ += delta;
+
+        while (accumulated_.count() >= frame_duration)
+        {
+            ++current_keyframe_;
+            accumulated_ -= animation_->frame_duration();
+
+            if (play_mode_ == PlayMode::SINGLE && current_keyframe_ == keyframes_count - 1zu)
+            {
+                break;
+            }
+
+            current_keyframe_ = current_keyframe_ % keyframes_count;
+        }
     }
 
     const auto next_frame = (current_keyframe_ + 1zu) % keyframes_count;
     const auto interp_amount = static_cast<float>(accumulated_.count()) / frame_duration;
+    const auto nodes = skeleton_->nodes();
 
-    for (const auto &[index, node] : std::views::enumerate(skeleton_->nodes()) | std::views::drop(1zu))
+    for (const auto &[index, node] : std::views::enumerate(nodes))
     {
-        auto animation_transform = node.bind_local;
+        auto &parent_transform = parent_transforms_[index];
 
-        const auto keyframes = animation_->keyframes(node.name);
-        if (!std::ranges::empty(keyframes))
+        if (is_manual_ && transform_source_[index] == TransformSource::MANUAL)
         {
-            animation_transform = Transform::interpolate(
-                interp_amount, keyframes[current_keyframe_].transform, keyframes[next_frame].transform);
+            transform_source_[index] = TransformSource::KEYFRAME;
+        }
+        else if (const auto parent = node.parent; parent)
+        {
+            auto local = node.bind_local;
+            const auto keyframes = animation_->keyframes(node.name);
+
+            if (!std::ranges::empty(keyframes))
+            {
+                local = Transform::interpolate(
+                    interp_amount, keyframes[current_keyframe_].transform, keyframes[next_frame].transform);
+            }
+
+            parent_transform = parent_transforms_[*parent] * local;
+        }
+        else
+        {
+            parent_transform = node.bind_local;
         }
 
-        parent_transforms_[index] = parent_transforms_[*node.parent] * animation_transform;
-        bone_data_[index] = parent_transforms_[index] * node.inverse_bind;
+        bone_data_[index] = parent_transform * node.inverse_bind;
     }
 }
 
@@ -123,6 +149,12 @@ constexpr auto AnimationController::parent_transforms() const -> std::span<const
     return parent_transforms_;
 }
 
+constexpr auto AnimationController::set_transform(std::size_t index, const Transform &world_transform) -> void
+{
+    parent_transforms_[index] = world_to_model_ * world_transform;
+    transform_source_[index] = TransformSource::MANUAL;
+}
+
 constexpr auto AnimationController::set_parent_transforms(std::span<const Transform> transforms) -> void
 {
     std::ranges::copy(transforms, std::ranges::begin(parent_transforms_));
@@ -134,9 +166,11 @@ constexpr auto AnimationController::set_parent_transforms(std::span<const Transf
     }
 }
 
-constexpr auto AnimationController::enable_manual() -> void
+constexpr auto AnimationController::enable_manual(const Transform &model) -> void
 {
     is_manual_ = true;
+    world_to_model_ = Transform::invert(model);
+    transform_source_.assign(std::ranges::size(parent_transforms_), TransformSource::MANUAL);
 }
 
 }
