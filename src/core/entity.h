@@ -116,12 +116,21 @@ class Entity
 
     auto enable_ragdoll() -> void;
 
+    auto attach_to_bone(RenderEntityHandle render_entity_handle, std::string_view bone_name, EntityHandle entity_handle)
+        -> void;
+
   private:
     struct AnimationData
     {
         std::optional<AnimationController> controller;
         std::vector<RigidBodyHandle> hit_boxes;
         std::vector<RigidBodyHandle> ragdoll_rigid_bodies;
+    };
+
+    struct BoneAttachmentData
+    {
+        std::size_t bone_index;
+        EntityHandle entity_handle;
     };
 
     auto update_transforms(const Transform &local, const Transform &parent) -> void;
@@ -143,6 +152,8 @@ class Entity
     CameraHandle camera_;
     std::unordered_map<RenderEntityHandle, AnimationData, SparseSet<RenderEntity>::HandleHash> animation_data_;
     bool is_ragdoll_;
+    std::unordered_map<RenderEntityHandle, std::vector<BoneAttachmentData>, SparseSet<RenderEntity>::HandleHash>
+        bone_attachments_;
 };
 
 }

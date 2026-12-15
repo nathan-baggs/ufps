@@ -219,7 +219,7 @@ auto Entity::set_transform(const Transform &transform) -> void
         return;
     }
 
-    auto &&[em, ps, cm, lm] = services<EntityManager, PhysicsSystem, CameraManager, LightManager>();
+    auto &&[em, ps] = services<EntityManager, PhysicsSystem>();
 
     update_transforms(transform, parent_transform_);
 
@@ -236,22 +236,6 @@ auto Entity::set_transform(const Transform &transform) -> void
     {
         ps[handle]->set_parent_transform(transform_);
     }
-
-    if (camera_)
-    {
-        const auto camera = cm[camera_];
-        contract_assert(camera);
-
-        camera->set_parent_transform(transform_);
-    }
-
-    if (light_)
-    {
-        const auto light = lm[light_];
-        contract_assert(light);
-
-        light->position = transform_.position;
-    }
 }
 
 auto Entity::update_transforms(const Transform &local, const Transform &parent) -> void
@@ -260,7 +244,7 @@ auto Entity::update_transforms(const Transform &local, const Transform &parent) 
     local_transform_ = local;
     parent_transform_ = parent;
 
-    auto &&[em, ps] = services<EntityManager, PhysicsSystem>();
+    auto &&[em, ps, cm, lm] = services<EntityManager, PhysicsSystem, CameraManager, LightManager>();
 
     for (auto handle : children_)
     {
@@ -276,6 +260,22 @@ auto Entity::update_transforms(const Transform &local, const Transform &parent) 
         {
             rb->set_parent_transform(transform_);
         }
+    }
+
+    if (camera_)
+    {
+        const auto camera = cm[camera_];
+        contract_assert(camera);
+
+        camera->set_parent_transform(transform_);
+    }
+
+    if (light_)
+    {
+        const auto light = lm[light_];
+        contract_assert(light);
+
+        light->position = transform_.position;
     }
 }
 
@@ -329,7 +329,7 @@ auto Entity::play_animation(std::string_view animation_name, AnimationController
 
 auto Entity::update(Duration delta) -> void
 {
-    const auto &[ps, rem, sm] = services<PhysicsSystem, RenderEntityManager, SkeletonManager>();
+    const auto &[ps, rem, sm, em] = services<PhysicsSystem, RenderEntityManager, SkeletonManager, EntityManager>();
 
     for (auto &[render_entity_handle, animation_data] : animation_data_)
     {
@@ -388,6 +388,21 @@ auto Entity::update(Duration delta) -> void
         }
 
         controller->update(delta);
+
+        for (const auto &[render_entity_handle, attachment_data] : bone_attachments_)
+        {
+            for (const auto &[bone_index, entity_handle] : attachment_data)
+            {
+                const auto entity = em[entity_handle];
+                contract_assert(entity);
+
+                const auto animation_data = animation_data_.find(render_entity_handle);
+                contract_assert(animation_data != std::ranges::cend(animation_data_));
+
+                entity->set_parent_transform(
+                    transform_ * animation_data->second.controller->parent_transforms()[bone_index]);
+            }
+        }
     }
 }
 
@@ -438,6 +453,33 @@ auto Entity::enable_ragdoll() -> void
 
         ragdoll_rigid_bodies = std::exchange(hit_boxes, std::vector<RigidBodyHandle>{});
     }
+}
+
+auto Entity::attach_to_bone(
+    RenderEntityHandle render_entity_handle,
+    std::string_view bone_name,
+    EntityHandle entity_handle) -> void
+{
+    const auto &[rem, sm, em] = services<RenderEntityManager, SkeletonManager, EntityManager>();
+
+    const auto render_entity = rem[render_entity_handle];
+    contract_assert(render_entity);
+
+    const auto skeleton = sm[render_entity->skeleton_handle()];
+    contract_assert(skeleton);
+
+    const auto node_index = skeleton->node_index(bone_name);
+    contract_assert(node_index);
+
+    const auto entity = em[entity_handle];
+    contract_assert(entity);
+
+    const auto animation_data = animation_data_.find(render_entity_handle);
+    contract_assert(animation_data != std::ranges::cend(animation_data_));
+
+    entity->set_parent_transform(transform_ * animation_data->second.controller->parent_transforms()[*node_index]);
+
+    bone_attachments_[render_entity_handle].emplace_back(*node_index, entity_handle);
 }
 
 }
