@@ -30,6 +30,7 @@ DebugLayer::DebugLayer()
     type_map_[DebugType::NAV_MESH] = DebugLayerType::ALL;
     type_map_[DebugType::PROP] = DebugLayerType::ALL;
     type_map_[DebugType::HIT_BOX] = DebugLayerType::ALL;
+    type_map_[DebugType::CONSTRAINTS] = DebugLayerType::ALL;
 }
 
 auto DebugLayer::push_line(

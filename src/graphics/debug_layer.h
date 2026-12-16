@@ -36,6 +36,7 @@ enum class DebugType
     CHARACTER_CONTROLLER,
     SKELETON,
     PROP,
+    CONSTRAINTS,
 };
 
 struct CubeData
