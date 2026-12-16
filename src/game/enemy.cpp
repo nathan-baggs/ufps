@@ -159,10 +159,15 @@ auto Enemy::update(Duration) -> void
     }
 }
 
-auto Enemy::hit(const Ray &, const IntersectionResult &) -> void
+auto Enemy::hit(const Ray &ray, const IntersectionResult &intersection) -> void
 {
     health_ -= 10.0f;
     enable_ragdoll();
+
+    const auto rb = service<PhysicsSystem>()[intersection.body];
+    contract_assert(rb);
+
+    rb->apply_impulse(ray.direction * 1000.0f, rb->transform().position);
 
     //     if (state_ == State::ROAMING)
     //     {
