@@ -7,6 +7,7 @@
 #include "core/camera_manager.h"
 #include "core/entity_manager.h"
 #include "core/light_manager.h"
+#include "core/render_entity_manager.h"
 #include "core/service_locator.h"
 #include "maths/matrix4.h"
 #include "maths/transform.h"
@@ -435,7 +436,7 @@ auto Entity::enable_ragdoll() -> void
 
     is_ragdoll_ = true;
 
-    auto &ps = service<PhysicsSystem>();
+    auto &&[ps, sm, rem] = services<PhysicsSystem, SkeletonManager, RenderEntityManager>();
 
     for (auto &[render_entity_handle, animation_data] : animation_data_)
     {
@@ -452,6 +453,45 @@ auto Entity::enable_ragdoll() -> void
         }
 
         ragdoll_rigid_bodies = std::exchange(hit_boxes, std::vector<RigidBodyHandle>{});
+
+        const auto render_entity = rem[render_entity_handle];
+        contract_assert(render_entity);
+
+        const auto skeleton = sm[render_entity->skeleton_handle()];
+        contract_assert(skeleton);
+
+        for (const auto &[index, rb_handle] : std::views::enumerate(ragdoll_rigid_bodies))
+        {
+            if (rb_handle)
+            {
+                auto i = index;
+                auto parent_rb = RigidBodyHandle{};
+
+                while (i != 0zu)
+                {
+                    const auto &node = skeleton->node(i);
+                    if (const auto parent_index = node.parent; parent_index)
+                    {
+                        if (ragdoll_rigid_bodies[*parent_index])
+                        {
+                            parent_rb = ragdoll_rigid_bodies[*parent_index];
+                            break;
+                        }
+
+                        i = *parent_index;
+                    }
+                    else
+                    {
+                        break;
+                    }
+                }
+
+                if (parent_rb)
+                {
+                    ps.create_constraint(parent_rb, rb_handle);
+                }
+            }
+        }
     }
 }
 
@@ -481,5 +521,4 @@ auto Entity::attach_to_bone(
 
     bone_attachments_[render_entity_handle].emplace_back(*node_index, entity_handle);
 }
-
 }
