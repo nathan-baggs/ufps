@@ -7,12 +7,14 @@
 #include <ranges>
 #include <string_view>
 
+#include "Jolt/Physics/Body/BodyLockMulti.h"
 #include "core/entity.h"
 #include "core/entity_manager.h"
 #include "core/service_locator.h"
 #include "graphics/mesh_manager.h"
 #include "maths/transform.h"
 #include "maths/vector3.h"
+#include "physics/constraint.h"
 #include "physics/jolt.h"
 #include "physics/physics_layers.h"
 #include "physics/utils.h"
@@ -244,6 +246,38 @@ auto PhysicsSystem::create_rigid_body(const RigidBody::Description &description,
     return handle;
 }
 
+auto PhysicsSystem::create_constraint(RigidBodyHandle rb1_handle, RigidBodyHandle rb2_handle) -> ConstraintHandle
+{
+    const auto rb1 = (*this)[rb1_handle];
+    contract_assert(rb1);
+
+    const auto rb2 = (*this)[rb2_handle];
+    contract_assert(rb2);
+
+    auto jolt_ids = std::array<::JPH::BodyID, 2zu>{rb1->native_handle(), rb2->native_handle()};
+
+    const auto &lock_interface = physics_system_.GetBodyLockInterface();
+    auto lock = ::JPH::BodyLockMultiWrite{lock_interface, std::ranges::data(jolt_ids), std::ranges::size(jolt_ids)};
+
+    if (auto *b1 = lock.GetBody(0); b1)
+    {
+        if (auto *b2 = lock.GetBody(1); b2)
+        {
+            auto settings = ::JPH::ConeConstraintSettings{};
+            settings.mHalfConeAngle = 0.75f;
+            settings.mSpace = ::JPH::EConstraintSpace::LocalToBodyCOM;
+            auto *constraint = settings.Create(*b1, *b2);
+            contract_assert(constraint);
+
+            physics_system_.AddConstraint(static_cast<::JPH::TwoBodyConstraint *>(constraint));
+
+            return constraints_.emplace(constraint);
+        }
+    }
+
+    return {};
+}
+
 auto PhysicsSystem::remove(RigidBodyHandle handle) -> void
 {
     const auto &rb = (*this)[handle];
@@ -349,6 +383,12 @@ auto PhysicsSystem::draw_debug(const Vector3 &position, bool debug_mode) -> void
             auto filter = SelectLayerDrawFilter{ObjectLayer::PROP};
             debug_renderer_->debug_type = DebugType::PROP;
             physics_system_.DrawBodies(settings, std::addressof(*debug_renderer_), std::addressof(filter));
+        }
+
+        if (should_draw(DebugType::CONSTRAINTS))
+        {
+            debug_renderer_->debug_type = DebugType::CONSTRAINTS;
+            physics_system_.DrawConstraints(std::addressof(*debug_renderer_));
         }
 
         for (auto &controller : character_controllers_.data())
