@@ -239,16 +239,14 @@ auto Entity::update_transforms(const Transform &local, const Transform &parent) 
         child->set_parent_transform(transform_);
     }
 
-    if (animation_data_)
-    {
-        auto &hit_boxes = animation_data_->hit_boxes;
+    const auto hit_boxes =
+        animation_data_ ? std::span<RigidBodyHandle>{animation_data_->hit_boxes} : std::span<RigidBodyHandle>{};
 
-        for (auto rb_handle : std::views::concat(rigid_bodies_, ray_intersect_rigid_bodies_, hit_boxes))
+    for (const auto handle : std::views::concat(rigid_bodies_, ray_intersect_rigid_bodies_, hit_boxes))
+    {
+        if (const auto rb = ps[handle]; rb)
         {
-            if (const auto &rb = ps[rb_handle]; rb)
-            {
-                rb->set_parent_transform(transform_);
-            }
+            rb->set_parent_transform(transform_);
         }
     }
 
