@@ -39,8 +39,6 @@ Entity::Entity(
     , animation_data_{}
     , is_ragdoll_{false}
 {
-    animation_data_.insert_range(
-        render_entities_ | std::views::transform([](const auto e) { return std::make_pair(e, AnimationData{}); }));
 }
 
 auto Entity::name() const -> std::string_view
@@ -65,9 +63,6 @@ auto Entity::render_entities() const -> std::span<const RenderEntityHandle>
 
 auto Entity::add_render_entities(std::span<const RenderEntityHandle> render_entities) -> void
 {
-    animation_data_.insert_range(
-        render_entities | std::views::transform([](const auto e) { return std::make_pair(e, AnimationData{}); }));
-
     render_entities_.append_range(render_entities);
     aabb_ = create_aabb(render_entities_);
 }
@@ -118,23 +113,14 @@ auto Entity::set_ray_intersect_rigid_bodies(std::vector<RigidBodyHandle> handles
     ray_intersect_rigid_bodies_ = std::move(handles);
 }
 
-auto Entity::add_hit_box(
-    RenderEntityHandle render_entity_handle,
-    std::string_view bone,
-    RigidBodyHandle rigid_body_handle) -> void
+auto Entity::add_hit_box(std::string_view bone, RigidBodyHandle rigid_body_handle) -> void
 {
-    auto animation_data = animation_data_.find(render_entity_handle);
-    contract_assert(animation_data != std::ranges::cend(animation_data_));
+    const auto &[sm] = services<SkeletonManager>();
 
-    const auto &[rem, sm] = services<RenderEntityManager, SkeletonManager>();
-
-    const auto render_entity = rem[render_entity_handle];
-    contract_assert(render_entity);
-
-    const auto skeleton = sm[render_entity->skeleton_handle()];
+    const auto skeleton = sm[animation_data_->handle];
     contract_assert(skeleton);
 
-    auto &hit_boxes = animation_data->second.hit_boxes;
+    auto &hit_boxes = animation_data_->hit_boxes;
 
     const auto node_index = skeleton->node_index(bone);
     contract_assert(node_index);
@@ -253,13 +239,16 @@ auto Entity::update_transforms(const Transform &local, const Transform &parent) 
         child->set_parent_transform(transform_);
     }
 
-    auto hit_boxes = std::views::values(animation_data_) | std::views::transform([](auto &e) { return e.hit_boxes; });
-
-    for (auto rb_handle : std::views::concat(rigid_bodies_, ray_intersect_rigid_bodies_, std::views::join(hit_boxes)))
+    if (animation_data_)
     {
-        if (const auto &rb = ps[rb_handle]; rb)
+        auto &hit_boxes = animation_data_->hit_boxes;
+
+        for (auto rb_handle : std::views::concat(rigid_bodies_, ray_intersect_rigid_bodies_, hit_boxes))
         {
-            rb->set_parent_transform(transform_);
+            if (const auto &rb = ps[rb_handle]; rb)
+            {
+                rb->set_parent_transform(transform_);
+            }
         }
     }
 
@@ -309,48 +298,52 @@ auto Entity::play_animation(std::string_view animation_name, AnimationController
     log::debug("play_animation: {}", animation_name);
     const auto &[rem, sm] = services<RenderEntityManager, SkeletonManager>();
 
-    for (auto handle : render_entities_)
+    if (!animation_data_)
     {
-        log::debug("setting animation for child");
-        const auto render_entity = rem[handle];
-        contract_assert(render_entity);
+        auto skeleton_handle = SkeletonHandle{};
 
-        const auto skeleton = sm[render_entity->skeleton_handle()];
-        contract_assert(skeleton);
+        for (const auto handle : render_entities_)
+        {
+            if (const auto render_entity = rem[handle]; render_entity)
+            {
+                if (const auto sh = render_entity->skeleton_handle(); sh)
+                {
+                    skeleton_handle = sh;
+                    break;
+                }
+            }
+        }
 
-        auto animation_data = animation_data_.find(handle);
-        contract_assert(animation_data != std::ranges::cend(animation_data_));
-
-        auto &[controller, hit_boxes, ragdoll_rigid_bodies] = animation_data->second;
-        controller = {std::addressof(*skeleton), std::addressof(skeleton->animation(animation_name)), play_mode};
-        hit_boxes.resize(std::ranges::size(controller->bone_data()));
-        ragdoll_rigid_bodies.clear();
+        animation_data_ = AnimationData{};
+        animation_data_->handle = skeleton_handle;
     }
+
+    const auto skeleton = sm[animation_data_->handle];
+    contract_assert(skeleton);
+
+    animation_data_->controller = {
+        std::addressof(*skeleton), std::addressof(skeleton->animation(animation_name)), play_mode};
+    animation_data_->ragdoll_rigid_bodies.clear();
+    animation_data_->hit_boxes.resize(std::ranges::size(animation_data_->controller->bone_data()));
 }
 
 auto Entity::update(Duration delta) -> void
 {
     const auto &[ps, rem, sm, em] = services<PhysicsSystem, RenderEntityManager, SkeletonManager, EntityManager>();
 
-    for (auto &[render_entity_handle, animation_data] : animation_data_)
+    if (animation_data_)
     {
-        auto &[controller, hit_boxes, ragdoll_rigid_bodies] = animation_data;
+        auto &[skeleton_handle, controller, hit_boxes, ragdoll_rigid_bodies] = *animation_data_;
 
         if (!controller)
         {
-            continue;
+            return;
         }
 
-        const auto render_entity = rem[render_entity_handle];
-        if (!render_entity)
-        {
-            continue;
-        }
-
-        const auto skeleton = sm[render_entity->skeleton_handle()];
+        const auto skeleton = sm[skeleton_handle];
         if (!skeleton)
         {
-            continue;
+            return;
         }
 
         if (!std::ranges::empty(hit_boxes))
@@ -397,34 +390,22 @@ auto Entity::update(Duration delta) -> void
                 const auto entity = em[entity_handle];
                 contract_assert(entity);
 
-                const auto animation_data = animation_data_.find(render_entity_handle);
-                contract_assert(animation_data != std::ranges::cend(animation_data_));
-
-                entity->set_parent_transform(
-                    transform_ * animation_data->second.controller->parent_transforms()[bone_index]);
+                entity->set_parent_transform(transform_ * parent_bone_transforms()[bone_index]);
             }
         }
     }
 }
 
-auto Entity::bone_data(RenderEntityHandle handle) const -> std::span<const Transform>
+auto Entity::bone_data() const -> std::span<const Transform>
 {
-    auto animation_data = animation_data_.find(handle);
-    contract_assert(animation_data != std::ranges::cend(animation_data_));
-
-    return animation_data != std::ranges::cend(animation_data_) && animation_data->second.controller
-               ? animation_data->second.controller->bone_data()
-               : std::span<const Transform>{};
+    return animation_data_ && animation_data_->controller ? animation_data_->controller->bone_data()
+                                                          : std::span<const Transform>{};
 }
 
-auto Entity::parent_bone_transforms(RenderEntityHandle handle) const -> std::span<const Transform>
+auto Entity::parent_bone_transforms() const -> std::span<const Transform>
 {
-    auto animation_data = animation_data_.find(handle);
-    contract_assert(animation_data != std::ranges::cend(animation_data_));
-
-    return animation_data != std::ranges::cend(animation_data_) && animation_data->second.controller
-               ? animation_data->second.controller->parent_transforms()
-               : std::span<const Transform>{};
+    return animation_data_ && animation_data_->controller ? animation_data_->controller->parent_transforms()
+                                                          : std::span<const Transform>{};
 }
 
 auto Entity::enable_ragdoll() -> void
@@ -438,74 +419,66 @@ auto Entity::enable_ragdoll() -> void
 
     auto &&[ps, sm, rem] = services<PhysicsSystem, SkeletonManager, RenderEntityManager>();
 
-    for (auto &[render_entity_handle, animation_data] : animation_data_)
+    auto &[skeleton_handle, controller, hit_boxes, ragdoll_rigid_bodies] = *animation_data_;
+    contract_assert(controller);
+    controller->enable_manual(transform_);
+
+    for (const auto rb_handle : hit_boxes)
     {
-        auto &[controller, hit_boxes, ragdoll_rigid_bodies] = animation_data;
-        contract_assert(controller);
-        controller->enable_manual(transform_);
-
-        for (const auto rb_handle : hit_boxes)
+        if (const auto rb = ps[rb_handle]; rb)
         {
-            if (const auto rb = ps[rb_handle]; rb)
-            {
-                rb->set_state(ObjectLayer::PROP, MotionType::DYNAMIC);
-            }
+            rb->set_state(ObjectLayer::PROP, MotionType::DYNAMIC);
         }
+    }
 
-        ragdoll_rigid_bodies = std::exchange(hit_boxes, std::vector<RigidBodyHandle>{});
+    ragdoll_rigid_bodies = std::exchange(hit_boxes, std::vector<RigidBodyHandle>{});
 
-        const auto render_entity = rem[render_entity_handle];
-        contract_assert(render_entity);
+    const auto skeleton = sm[skeleton_handle];
+    contract_assert(skeleton);
 
-        const auto skeleton = sm[render_entity->skeleton_handle()];
-        contract_assert(skeleton);
-
-        for (const auto &[index, rb_handle] : std::views::enumerate(ragdoll_rigid_bodies))
+    for (const auto &[index, rb_handle] : std::views::enumerate(ragdoll_rigid_bodies))
+    {
+        if (rb_handle)
         {
-            if (rb_handle)
+            auto i = index;
+            auto parent_rb = RigidBodyHandle{};
+
+            while (i != 0zu)
             {
-                auto i = index;
-                auto parent_rb = RigidBodyHandle{};
-
-                while (i != 0zu)
+                const auto &node = skeleton->node(i);
+                if (const auto parent_index = node.parent; parent_index)
                 {
-                    const auto &node = skeleton->node(i);
-                    if (const auto parent_index = node.parent; parent_index)
+                    if (ragdoll_rigid_bodies[*parent_index])
                     {
-                        if (ragdoll_rigid_bodies[*parent_index])
-                        {
-                            parent_rb = ragdoll_rigid_bodies[*parent_index];
-                            break;
-                        }
-
-                        i = *parent_index;
-                    }
-                    else
-                    {
+                        parent_rb = ragdoll_rigid_bodies[*parent_index];
                         break;
                     }
-                }
 
-                if (parent_rb)
-                {
-                    ps.create_constraint(parent_rb, rb_handle);
+                    i = *parent_index;
                 }
+                else
+                {
+                    break;
+                }
+            }
+
+            if (parent_rb)
+            {
+                const auto parent_index = *skeleton->node(index).parent;
+                const auto parent_transforms = controller->parent_transforms();
+                const auto anchor = (transform_ * parent_transforms[parent_index]).position;
+
+                ps.create_constraint(parent_rb, rb_handle, anchor);
             }
         }
     }
 }
 
-auto Entity::attach_to_bone(
-    RenderEntityHandle render_entity_handle,
-    std::string_view bone_name,
-    EntityHandle entity_handle) -> void
+auto Entity::attach_to_bone(std::string_view bone_name, EntityHandle entity_handle) -> void
 {
-    const auto &[rem, sm, em] = services<RenderEntityManager, SkeletonManager, EntityManager>();
+    const auto &[sm, em] = services<SkeletonManager, EntityManager>();
 
-    const auto render_entity = rem[render_entity_handle];
-    contract_assert(render_entity);
-
-    const auto skeleton = sm[render_entity->skeleton_handle()];
+    const auto skeleton = sm[animation_data_->handle];
     contract_assert(skeleton);
 
     const auto node_index = skeleton->node_index(bone_name);
@@ -514,11 +487,14 @@ auto Entity::attach_to_bone(
     const auto entity = em[entity_handle];
     contract_assert(entity);
 
-    const auto animation_data = animation_data_.find(render_entity_handle);
-    contract_assert(animation_data != std::ranges::cend(animation_data_));
+    entity->set_parent_transform(transform_ * animation_data_->controller->parent_transforms()[*node_index]);
 
-    entity->set_parent_transform(transform_ * animation_data->second.controller->parent_transforms()[*node_index]);
-
-    bone_attachments_[render_entity_handle].emplace_back(*node_index, entity_handle);
+    bone_attachments_[render_entities_.front()].emplace_back(*node_index, entity_handle);
 }
+
+auto Entity::skeleton_handle() const -> SkeletonHandle
+{
+    return animation_data_ ? animation_data_->handle : SkeletonHandle{};
+}
+
 }
