@@ -57,7 +57,7 @@ class PhysicsSystem : public ::JPH::ContactListener
 
     auto create_rigid_body(const RigidBody::Description &description, EntityHandle entity) -> RigidBodyHandle;
 
-    auto create_constraint(RigidBodyHandle rb1, RigidBodyHandle rb2) -> ConstraintHandle;
+    auto create_constraint(RigidBodyHandle rb1, RigidBodyHandle rb2, const Vector3 &anchor) -> ConstraintHandle;
 
     auto remove(RigidBodyHandle handle) -> void;
 

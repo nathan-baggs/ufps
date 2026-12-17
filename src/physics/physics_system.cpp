@@ -14,7 +14,6 @@
 #include "graphics/mesh_manager.h"
 #include "maths/transform.h"
 #include "maths/vector3.h"
-#include "physics/constraint.h"
 #include "physics/jolt.h"
 #include "physics/physics_layers.h"
 #include "physics/utils.h"
@@ -246,7 +245,8 @@ auto PhysicsSystem::create_rigid_body(const RigidBody::Description &description,
     return handle;
 }
 
-auto PhysicsSystem::create_constraint(RigidBodyHandle rb1_handle, RigidBodyHandle rb2_handle) -> ConstraintHandle
+auto PhysicsSystem::create_constraint(RigidBodyHandle rb1_handle, RigidBodyHandle rb2_handle, const Vector3 &anchor)
+    -> ConstraintHandle
 {
     const auto rb1 = (*this)[rb1_handle];
     contract_assert(rb1);
@@ -265,7 +265,10 @@ auto PhysicsSystem::create_constraint(RigidBodyHandle rb1_handle, RigidBodyHandl
         {
             auto settings = ::JPH::ConeConstraintSettings{};
             settings.mHalfConeAngle = 0.75f;
-            settings.mSpace = ::JPH::EConstraintSpace::LocalToBodyCOM;
+            settings.mSpace = ::JPH::EConstraintSpace::WorldSpace;
+            settings.mPoint1 = to_jolt(anchor);
+            settings.mPoint2 = to_jolt(anchor);
+
             auto *constraint = settings.Create(*b1, *b2);
             contract_assert(constraint);
 
