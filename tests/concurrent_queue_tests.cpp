@@ -31,6 +31,39 @@ TEST(concurrent_queue, push_front)
     ASSERT_TRUE(q.empty());
 }
 
+TEST(concurrent_queue, push_multiple)
+{
+    auto q = ufps::ConcurrentQueue<int>{};
+
+    q.push(1, 2, 3);
+
+    ASSERT_FALSE(q.empty());
+    ASSERT_EQ(q.size(), 3u);
+
+    ASSERT_EQ(q.front(), 1);
+    ASSERT_EQ(q.front(), 2);
+    ASSERT_EQ(q.front(), 3);
+
+    ASSERT_TRUE(q.empty());
+}
+
+TEST(concurrent_queue, push_range)
+{
+    auto q = ufps::ConcurrentQueue<int>{};
+
+    auto v = std::vector{1, 2, 3};
+    q.push_range(v);
+
+    ASSERT_FALSE(q.empty());
+    ASSERT_EQ(q.size(), 3u);
+
+    ASSERT_EQ(q.front(), 1);
+    ASSERT_EQ(q.front(), 2);
+    ASSERT_EQ(q.front(), 3);
+
+    ASSERT_TRUE(q.empty());
+}
+
 TEST(concurrent_queue, push_top)
 {
     auto q = ufps::ConcurrentQueue<int, std::stack<int>>{};

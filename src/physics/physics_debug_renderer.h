@@ -2,6 +2,7 @@
 
 #include <vector>
 
+#include "graphics/debug_layer.h"
 #include "physics/jolt.h"
 
 namespace ufps
@@ -16,6 +17,8 @@ class PhysicsDebugRenderer : public ::JPH::DebugRendererSimple
         -> void override;
 
     auto DrawText3D(::JPH::RVec3Arg, const std::string_view &, ::JPH::ColorArg, float) -> void override;
+
+    DebugType debug_type = DebugType::PHYSICS;
 };
 
 }

@@ -188,6 +188,17 @@ TEST(matrix4, invert)
     }
 }
 
+TEST(Matrix4, transpose)
+{
+    const auto m = ufps::Matrix4{
+        {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f, 9.0f, 10.0f, 11.0f, 12.0f, 13.0f, 14.0f, 15.0f, 16.0f}};
+
+    const auto expected = ufps::Matrix4{
+        {1.0f, 5.0f, 9.0f, 13.0f, 2.0f, 6.0f, 10.0f, 14.0f, 3.0f, 7.0f, 11.0f, 15.0f, 4.0f, 8.0f, 12.0f, 16.0f}};
+
+    ASSERT_EQ(ufps::Matrix4::transpose(m), expected);
+}
+
 TEST(matrix4, multiply_vector4)
 {
     const auto m = ufps::Matrix4{

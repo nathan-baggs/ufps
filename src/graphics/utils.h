@@ -6,7 +6,6 @@
 #include <tuple>
 #include <vector>
 
-#include "graphics/model_data.h"
 #include "graphics/opengl.h"
 #include "graphics/texture_data.h"
 #include "graphics/vertex_data.h"
@@ -21,15 +20,6 @@ concept IsBuffer = requires(T t, DataBufferView data, std::size_t offset) {
     { t.write(data, offset) };
     { t.name() } -> std::convertible_to<std::string_view>;
 };
-
-template <class... Args>
-constexpr auto vertices(Args &&...args) -> std::vector<ufps::VertexData>
-{
-    return std::views::zip_transform(
-               []<class... A>(A &&...a) { return ufps::VertexData{std::forward<A>(a)...}; },
-               std::forward<Args>(args)...) |
-           std::ranges::to<std::vector>();
-}
 
 template <class T, IsBuffer Buffer>
 auto resize_gpu_buffer(const std::vector<T> &cpu_buffer, Buffer &gpu_buffer)
@@ -53,8 +43,6 @@ auto resize_gpu_buffer(const std::vector<T> &cpu_buffer, Buffer &gpu_buffer)
     }
 }
 
-auto load_texture(DataBufferView image_data, bool is_srgb) -> TextureData;
-
-auto load_model(DataBufferView model_data) -> std::tuple<std::string, std::vector<ModelData>>;
+auto load_texture(DataBufferView image_data, bool is_srgb) -> std::vector<TextureData>;
 
 }

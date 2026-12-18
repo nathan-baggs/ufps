@@ -4,9 +4,14 @@
 #include <ranges>
 #include <span>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
+#include "animation/animation.h"
+#include "animation/animation_controller.h"
+#include "animation/skeleton.h"
 #include "core/camera_manager.h"
+#include "core/clock.h"
 #include "core/light_manager.h"
 #include "core/render_entity.h"
 #include "core/render_entity_manager.h"
@@ -81,6 +86,9 @@ class Entity
 
     auto set_ray_intersect_rigid_bodies(std::vector<RigidBodyHandle> handles) -> void;
 
+    auto add_hit_box(std::string_view bone, RigidBodyHandle rigid_body_handle) -> void //
+        pre(animation_data_);
+
     auto rigid_bodies() -> std::span<RigidBodyHandle>;
 
     auto ray_intersect_rigid_bodies() -> std::span<RigidBodyHandle>;
@@ -97,7 +105,37 @@ class Entity
 
     auto set_camera(CameraHandle handle) -> void;
 
+    auto play_animation(std::string_view animation_name, AnimationController::PlayMode play_mode) -> void;
+
+    auto update(Duration delta) -> void;
+
+    auto bone_data() const -> std::span<const Transform>;
+
+    auto parent_bone_transforms() const -> std::span<const Transform>;
+
+    auto enable_ragdoll() -> void //
+        pre(animation_data_);
+
+    auto attach_to_bone(std::string_view bone_name, EntityHandle entity_handle) -> void //
+        pre(animation_data_);
+
+    auto skeleton_handle() const -> SkeletonHandle;
+
   private:
+    struct AnimationData
+    {
+        SkeletonHandle handle;
+        std::optional<AnimationController> controller;
+        std::vector<RigidBodyHandle> hit_boxes;
+        std::vector<RigidBodyHandle> ragdoll_rigid_bodies;
+    };
+
+    struct BoneAttachmentData
+    {
+        std::size_t bone_index;
+        EntityHandle entity_handle;
+    };
+
     auto update_transforms(const Transform &local, const Transform &parent) -> void;
 
     auto set_parent_transform(const Transform &transform) -> void;
@@ -115,6 +153,10 @@ class Entity
     float emissive_strength_;
     std::vector<EntityHandle> children_;
     CameraHandle camera_;
+    std::optional<AnimationData> animation_data_;
+    bool is_ragdoll_;
+    std::unordered_map<RenderEntityHandle, std::vector<BoneAttachmentData>, SparseSet<RenderEntity>::HandleHash>
+        bone_attachments_;
 };
 
 }

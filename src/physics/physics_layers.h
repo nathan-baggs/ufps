@@ -13,8 +13,15 @@ enum class ObjectLayer
 {
     WORLD_COLLIDERS,
     LEVEL_GEOMETRY,
-    PLAYER,
-    ENEMIES,
+    CHARACTER_CONTROLLER,
+    HIT_BOX,
+    PROP,
+};
+
+enum class MotionType
+{
+    STATIC,
+    DYNAMIC,
 };
 
 }

@@ -21,9 +21,11 @@ class Enemy : public Actor
 {
     enum class State
     {
+        IDLE,
         ROAMING,
         AGRO,
         FLEE,
+        DEAD,
     };
 
   public:
@@ -40,6 +42,8 @@ class Enemy : public Actor
     auto hit(const Ray &bullet, const IntersectionResult &intersection) -> void;
     explicit operator bool() const;
     auto character_controller() const -> VirtualCharacterControllerHandle;
+    auto is_dead() const -> bool;
+    auto enable_ragdoll() -> void;
 
   private:
     float max_health_;

@@ -10,7 +10,7 @@
 
 namespace
 {
-constexpr auto default_jump_strength = 5.0f;
+constexpr auto default_jump_strength = 2.5f;
 }
 
 namespace ufps
@@ -43,7 +43,7 @@ VirtualCharacterController::VirtualCharacterController(::JPH::PhysicsSystem *ps)
     auto settings = ::JPH::Ref{new ::JPH::CharacterVirtualSettings{}};
     settings->mShape = shape_;
     settings->mInnerBodyShape = inner_shape_;
-    settings->mInnerBodyLayer = static_cast<::JPH::ObjectLayer>(ObjectLayer::PLAYER);
+    settings->mInnerBodyLayer = static_cast<::JPH::ObjectLayer>(ObjectLayer::CHARACTER_CONTROLLER);
     character_ = new ::JPH::CharacterVirtual(settings, ::JPH::Vec3::sZero(), ::JPH::Quat::sIdentity(), 0, ps_);
 
     character_->SetListener(this);
@@ -62,38 +62,44 @@ VirtualCharacterController::VirtualCharacterController(VirtualCharacterControlle
     character_->SetListener(this);
 }
 
-auto VirtualCharacterController::update(std::chrono::milliseconds delta, const Vector3 &gravity) -> void
+auto VirtualCharacterController::update(Duration delta, const Vector3 &gravity) -> void
 {
     thread_local auto temp_allocator = ::JPH::TempAllocatorImpl{10zu * 1024zu * 1024zu};
 
-    const auto jolt_delta = 1.0f / delta.count();
+    const auto jolt_delta = std::chrono::duration_cast<std::chrono::duration<float>>(delta).count();
 
-    constexpr auto speed = 1.2f;
+    constexpr auto speed = 4.5f;
     auto new_velocity = walk_direction_ * speed;
 
-    auto velocity_y_adj = 0.0f;
-    if (std::exchange(do_jump_, false))
+    const auto jump = std::exchange(do_jump_, false);
+    new_velocity.y = jump ? jump_strength_ : character_->GetLinearVelocity().GetY();
+
+    if (!jump && on_ground() && new_velocity.y < 0.0f)
     {
-        velocity_y_adj = jump_strength_;
+        new_velocity.y = 0.0f;
     }
 
-    const auto current_linear_velocity = character_->GetLinearVelocity();
-
-    new_velocity.y = current_linear_velocity.GetY() + velocity_y_adj;
     if (in_air())
     {
-        new_velocity += gravity * jolt_delta;
+        const auto gravity_scale = new_velocity.y >= 0.0f ? 2.5f : 1.5f;
+        new_velocity.y += gravity.y * gravity_scale * jolt_delta;
     }
+
     character_->SetLinearVelocity(to_jolt(new_velocity));
 
     character_->Update(
         jolt_delta,
         -character_->GetUp() * ps_->GetGravity().Length(),
-        ps_->GetDefaultBroadPhaseLayerFilter(static_cast<::JPH::ObjectLayer>(ObjectLayer::PLAYER)),
+        ps_->GetDefaultBroadPhaseLayerFilter(static_cast<::JPH::ObjectLayer>(ObjectLayer::CHARACTER_CONTROLLER)),
         object_layer_,
         {},
         {},
         temp_allocator);
+}
+
+auto VirtualCharacterController::walk_direction() const -> Vector3
+{
+    return walk_direction_;
 }
 
 auto VirtualCharacterController::set_walk_direction(const Vector3 &walk_direction) -> void
@@ -128,6 +134,7 @@ auto VirtualCharacterController::set_jump_strength(float jump_strength) -> void
 
 auto VirtualCharacterController::debug_draw(PhysicsDebugRenderer &renderer) -> void
 {
+    renderer.debug_type = DebugType::CHARACTER_CONTROLLER;
     character_->GetShape()->Draw(
         std::addressof(renderer),
         character_->GetCenterOfMassTransform(),

@@ -34,6 +34,7 @@ class DebugRenderer : public Renderer
     auto add_mouse_wheel_event(const MouseWheelEvent &evt) -> void;
 
     auto set_enabled(bool enabled) -> void;
+    auto set_update_game_flag(bool *update_game) -> void;
 
   protected:
     auto post_render(Scene &scene, const Camera &camera) -> void override;
@@ -48,6 +49,7 @@ class DebugRenderer : public Renderer
     auto draw_inspector(Scene &scene) -> void;
     auto draw_gizmo(Scene &scene, const Camera &camera) -> void;
     auto draw_player_info() -> void;
+    auto draw_debug_controls() -> void;
 
     using SelectedType = std::variant<std::monostate, EntityHandle, LightHandle, RigidBodyHandle, CameraHandle>;
 
@@ -59,6 +61,7 @@ class DebugRenderer : public Renderer
     EntityHandle highlight_entity_;
     RigidBodyHandle highlight_rigid_body_;
     PlayerActor &player_actor_;
+    bool *update_game_;
 };
 
 }

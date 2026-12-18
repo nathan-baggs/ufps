@@ -89,6 +89,7 @@ auto CALLBACK window_proc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam) -> 
                 ufps::MouseButtonEvent{
                     static_cast<float>(GET_X_LPARAM(lParam)),
                     static_cast<float>(GET_Y_LPARAM(lParam)),
+                    ufps::MouseButton::LEFT,
                     ufps::MouseButtonState::UP});
             break;
         }
@@ -98,6 +99,27 @@ auto CALLBACK window_proc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam) -> 
                 ufps::MouseButtonEvent{
                     static_cast<float>(GET_X_LPARAM(lParam)),
                     static_cast<float>(GET_Y_LPARAM(lParam)),
+                    ufps::MouseButton::LEFT,
+                    ufps::MouseButtonState::DOWN});
+            break;
+        }
+        case WM_RBUTTONUP:
+        {
+            g_event_queue.emplace(
+                ufps::MouseButtonEvent{
+                    static_cast<float>(GET_X_LPARAM(lParam)),
+                    static_cast<float>(GET_Y_LPARAM(lParam)),
+                    ufps::MouseButton::RIGHT,
+                    ufps::MouseButtonState::UP});
+            break;
+        }
+        case WM_RBUTTONDOWN:
+        {
+            g_event_queue.emplace(
+                ufps::MouseButtonEvent{
+                    static_cast<float>(GET_X_LPARAM(lParam)),
+                    static_cast<float>(GET_Y_LPARAM(lParam)),
+                    ufps::MouseButton::RIGHT,
                     ufps::MouseButtonState::DOWN});
             break;
         }

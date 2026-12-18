@@ -7,6 +7,9 @@
 #include <variant>
 #include <vector>
 
+#include "animation/animation.h"
+#include "animation/skeleton.h"
+#include "animation/skeleton_manager.h"
 #include "audio/audio_manager.h"
 #include "concurrency/awaitable_manager.h"
 #include "concurrency/task.h"
@@ -50,6 +53,7 @@
 #include "maths/transform.h"
 #include "maths/vector3.h"
 #include "memory/metrics.h"
+#include "physics/physics_layers.h"
 #include "physics/physics_system.h"
 #include "resources/embedded_resource_loader.h"
 #include "resources/file_resource_loader.h"
@@ -130,7 +134,8 @@ auto create_services() -> std::unique_ptr<ufps::Services>
         std::make_unique<ufps::DebugLayer>(),
         std::make_unique<ufps::AudioManager>(*resource_loader),
         std::make_unique<ufps::ParticleManager>(),
-        std::move(resource_loader));
+        std::move(resource_loader),
+        std::make_unique<ufps::SkeletonManager>());
     ufps::set_service(services.release());
 
     return services;
@@ -171,8 +176,12 @@ auto load_render_entity_manager()
 {
     const auto time_logger = ufps::TimeLogger{};
 
-    auto &&[rem, mm, tm, rl] =
-        ufps::services<ufps::RenderEntityManager, ufps::MeshManager, ufps::TextureManager, ufps::ResourceLoader>();
+    auto &&[rem, mm, tm, rl, sm] = ufps::services<
+        ufps::RenderEntityManager,
+        ufps::MeshManager,
+        ufps::TextureManager,
+        ufps::ResourceLoader,
+        ufps::SkeletonManager>();
 
     const auto model_manifest_str = rl.load_string("configs\\model_manifest.yaml");
     const auto model_manifest = ufps::yaml::deserialise<ufps::ModelManifestDescription>(model_manifest_str);
@@ -199,7 +208,8 @@ auto load_render_entity_manager()
                  specular_index,
                  ao_index,
                  glossiness_index,
-                 emissive_index});
+                 emissive_index,
+                 sm[name]});
         }
 
         rem.register_group(name, std::move(render_entities));
@@ -229,6 +239,55 @@ auto load_render_entity_manager()
           tm.bindless_handle("textures\\default_AO.dds"),
           tm.bindless_handle("textures\\default_Roughness.dds"),
           tm.bindless_handle("textures\\default_Emissive.dds")}});
+}
+
+auto load_skeleton_manager() -> void
+{
+    const auto time_logger = ufps::TimeLogger{};
+
+    const auto &[rl, sm] = ufps::services<ufps::ResourceLoader, ufps::SkeletonManager>();
+
+    const auto skeleton_manifest_str = rl.load_string("configs\\skeleton_manifest.yaml");
+    const auto skeleton_manifest = ufps::yaml::deserialise<ufps::SkeletonManifestDescription>(skeleton_manifest_str);
+    ufps::ensure(skeleton_manifest);
+
+    const auto skeleton_data_blob = ufps::decompress(rl.load_data_buffer("blobs\\skeleton_data.bin"));
+    const auto skeleton_data_str = std::string(
+        reinterpret_cast<const char *>(std::ranges::data(skeleton_data_blob)), std::ranges::size(skeleton_data_blob));
+    auto skeleton_nodes = ufps::yaml::deserialise<ufps::SkeletonNodeManifest>(skeleton_data_str);
+    ufps::ensure(skeleton_nodes);
+
+    for (const auto &[name, manifest] : skeleton_manifest->skeletons)
+    {
+        const auto &[offset, size, animation_manifest] = manifest;
+        const auto current_nodes = std::span{std::ranges::data(skeleton_nodes->nodes) + offset, size};
+
+        auto animations = ufps::StringMap<ufps::Animation>{};
+        for (const auto &[name, keyframe_manifest] : animation_manifest)
+        {
+            auto keyframes = keyframe_manifest.keyframes |
+                             std::views::transform(
+                                 [](const auto &e)
+                                 {
+                                     return std::make_pair(
+                                         e.first,
+                                         e.second |
+                                             std::views::transform(
+                                                 [](const auto &e)
+                                                 {
+                                                     return ufps::Keyframe{
+                                                         .transform = {e.position, e.scale, e.rotation},
+                                                     };
+                                                 }) |
+                                             std::ranges::to<std::vector>());
+                                 }) |
+                             std::ranges::to<ufps::StringMap<std::vector<ufps::Keyframe>>>();
+
+            animations.emplace(name, ufps::Animation{name, std::move(keyframes), keyframe_manifest.frame_duration});
+        }
+
+        sm.insert({name, current_nodes, std::move(animations)});
+    }
 }
 
 auto load_scene_description() -> ufps::Scene::Description
@@ -313,7 +372,6 @@ auto pulse_light(ufps::EntityHandle handle) -> ufps::Task
         co_await awaitable;
     }
 }
-
 }
 
 namespace ufps
@@ -322,20 +380,23 @@ namespace ufps
 Game::Game()
     : window_{ufps::Window{ufps::WindowMode::WINDOWED, 3840, 2160, 0u, 0u}}
     , input_map_{}
-    , default_sampler_{ufps::FilterType::LINEAR, ufps::FilterType::LINEAR, ufps::WrapMode::REPEAT, ufps::WrapMode::REPEAT, "default_sampler"}
+    , default_sampler_{ufps::FilterType::LINEAR_MIPMAP, ufps::FilterType::LINEAR, ufps::WrapMode::REPEAT, ufps::WrapMode::REPEAT, "default_sampler"}
     , delta_{}
     , start_time_{}
     , scene_{}
     , renderer_{}
     , player_actor_{}
     , flycam_actor_{}
-    , current_actor_{}
+    , view_actor_{}
+    , update_actor_{}
     , debug_mode_{false}
+    , update_game_{true}
     , allocation_tracker_{}
     , services_{create_services()}
     , enemy_manager_{}
 {
     load_all_textures(default_sampler_);
+    load_skeleton_manager();
     load_render_entity_manager();
 }
 
@@ -424,6 +485,19 @@ auto Game::load_scene() -> void
         }
     }
 
+    for (auto x = 0zu; x < 10zu; ++x)
+    {
+        for (auto y = 0zu; y < 10zu; ++y)
+        {
+            ps.create_box(
+                {.min = {-0.1f}, .max = {0.1f}},
+                {x * 0.2f + 1.0f, y * 0.2f + 0.1f, -5.0f},
+                ObjectLayer::PROP,
+                MotionType::DYNAMIC,
+                {});
+        }
+    }
+
     pulse_light(alert_light);
 
     auto gun = Gun{load_gun_description()};
@@ -443,12 +517,14 @@ auto Game::load_scene() -> void
     ensure(flycam_entity_handle != std::ranges::cend(entity_handles), "no flycam in scene");
     flycam_actor_ = std::make_unique<FlyCamActor>(*flycam_entity_handle, input_map_);
 
-    current_actor_ = player_actor_.get();
+    view_actor_ = player_actor_.get();
+    update_actor_ = player_actor_.get();
 
-    const auto enemy_transform = Transform{{0.0f, 2.0f, -10.0f}, {0.5f, 2.0f, 0.5f}, {}};
+    const auto enemy_transform = Transform{{0.0f, 2.0f, -10.0f}, {1.0f}, {}};
     enemy_manager_.spawn(enemy_transform, 100.0f, player_actor_.get(), *scene_, window_);
 
     renderer_ = std::make_unique<DebugRenderer>(window_, *player_actor_);
+    renderer_->set_update_game_flag(&update_game_);
 
     am.play("ToTheSpace.wav", PlayMode::LOOP);
     start_time_ = Clock::now();
@@ -486,11 +562,37 @@ auto Game::pump_events() -> bool
                     if (arg == ufps::KeyEvent{ufps::Key::TAB, ufps::KeyState::DOWN})
                     {
                         debug_mode_ = !debug_mode_;
+                        update_game_ = !update_game_;
                         ::ShowCursor(debug_mode_);
                         renderer_->set_enabled(debug_mode_);
-                        current_actor_ = debug_mode_ ? static_cast<Actor *>(flycam_actor_.get())
-                                                     : static_cast<Actor *>(player_actor_.get());
-                        ufps::service<ufps::CameraHandle>() = current_actor_->camera();
+
+                        if (debug_mode_)
+                        {
+                            view_actor_ = static_cast<Actor *>(flycam_actor_.get());
+                            update_actor_ = static_cast<Actor *>(flycam_actor_.get());
+                        }
+                        else
+                        {
+                            view_actor_ = static_cast<Actor *>(player_actor_.get());
+                            update_actor_ = static_cast<Actor *>(player_actor_.get());
+                        }
+
+                        ufps::service<ufps::CameraHandle>() = view_actor_->camera();
+
+                        auto &cm = service<CameraManager>();
+
+                        cm[flycam_actor_->camera()]->set_transform(cm[player_actor_->camera()]->local_transform());
+                        flycam_actor_->set_transform(player_actor_->transform());
+                    }
+
+                    if (debug_mode_)
+                    {
+                        if (arg == ufps::KeyEvent{ufps::Key::C, ufps::KeyState::DOWN})
+                        {
+                            update_actor_ = update_actor_ == player_actor_.get()
+                                                ? static_cast<Actor *>(flycam_actor_.get())
+                                                : static_cast<Actor *>(player_actor_.get());
+                        }
                     }
 
                     input_map_.set(arg);
@@ -507,7 +609,16 @@ auto Game::pump_events() -> bool
                 }
                 else if constexpr (std::same_as<T, ufps::MouseButtonEvent>)
                 {
-                    input_map_.mouse_down = arg.state() == MouseButtonState::DOWN;
+                    if (arg.button() == MouseButton::LEFT)
+                    {
+                        input_map_.left_mouse_down = arg.state() == MouseButtonState::DOWN;
+                    }
+
+                    if (arg.button() == MouseButton::RIGHT)
+                    {
+                        input_map_.right_mouse_down = arg.state() == MouseButtonState::DOWN;
+                    }
+
                     renderer_->add_mouse_event(arg);
                 }
                 else if constexpr (std::same_as<T, ufps::MouseWheelEvent>)
@@ -530,19 +641,57 @@ auto Game::pump_events() -> bool
 
 auto Game::update() -> bool
 {
-    const auto &[ps, pm, am, dl] = services<PhysicsSystem, ParticleManager, AudioManager, DebugLayer>();
+    const auto &[em, ps, pm, am, dl] =
+        services<EntityManager, PhysicsSystem, ParticleManager, AudioManager, DebugLayer>();
 
-    current_actor_->update(delta_);
+    update_actor_->update(delta_);
 
-    if (!debug_mode_)
+    ps.draw_debug(view_actor_->transform().position, debug_mode_);
+
+    auto fire_cone = player_actor_->gun().fire_cone();
+    auto fire_cone_colour = colours::white;
+    auto max_fire_cone = player_actor_->gun().max_fire_cone();
+    const auto max_distance = fire_cone.extent.length();
+
+    if (const auto gun_ray_intersection = ps.cast_ray({fire_cone.origin, fire_cone.extent}); gun_ray_intersection)
     {
-        ps.update();
+        if (gun_ray_intersection->distance <= max_distance)
+        {
+            fire_cone_colour = colours::yellow;
+
+            const auto rb = ps[gun_ray_intersection->body];
+            if (rb && rb->object_layer() == ObjectLayer::HIT_BOX)
+            {
+                fire_cone_colour = colours::red;
+            }
+
+            if (rb && rb->object_layer() == ObjectLayer::PROP && gun_ray_intersection->distance < 5.0f)
+            {
+                fire_cone_colour = colours::blue;
+            }
+
+            fire_cone.extent = Vector3::normalise(fire_cone.extent) * Vector3{gun_ray_intersection->distance * 0.99f};
+            max_fire_cone.extent = fire_cone.extent;
+        }
     }
 
-    if (debug_mode_)
+    dl.push_cone(fire_cone, fire_cone_colour, DebugType::GUN_CONE, true);
+    dl.push_cone(max_fire_cone, colours::magenta, DebugType::GUN_CONE, false);
+
+    if (!update_game_)
     {
-        ps.draw_debug(current_actor_->transform().position);
+        return true;
     }
+
+    for (auto &handle : scene_->all_entities())
+    {
+        const auto entity = em[handle];
+        contract_assert(entity);
+
+        entity->update(delta_);
+    }
+
+    ps.update();
 
     const auto bullets_fired = player_actor_->yield_bullets_fired();
 
@@ -553,11 +702,6 @@ auto Game::update() -> bool
         "textures\\bullet_hole4.dds",
     }};
 
-    auto fire_cone = player_actor_->gun().fire_cone();
-    auto fire_cone_colour = colours::white;
-    auto max_fire_cone = player_actor_->gun().max_fire_cone();
-    const auto max_distance = fire_cone.extent.length();
-
     for (const auto &bullet_ray : bullets_fired)
     {
         am.play(player_actor_->gun().fire_sound_name(), PlayMode::SINGLE, random::rand_real(1.0f, 1.4f));
@@ -567,22 +711,37 @@ auto Game::update() -> bool
             if (intersection->distance < max_distance)
             {
                 const auto rb = ps[intersection->body];
-                const auto hit_enemy = rb && rb->object_layer() == ObjectLayer::ENEMIES;
-
-                if (!hit_enemy)
+                if (!rb)
                 {
-                    scene_->add_decal(
-                        {intersection->position,
-                         {0.05f, 0.01f, 0.05f},
-                         Quaternion{{0.0f, 1.0f, 0.0f}, intersection->normal} *
-                             Quaternion{{0.0f, 1.0f, 0.0f}, random::rand_real(0.0f, 2.0f * std::numbers::pi_v<float>)}},
-                        random::rand_element(textures));
+                    continue;
                 }
-                else
+
+                switch (rb->object_layer())
                 {
-                    if (const auto enemy = enemy_manager_[intersection->entity]; enemy)
+                    using enum ObjectLayer;
+                    case HIT_BOX:
                     {
-                        enemy->hit(bullet_ray, *intersection);
+                        if (const auto enemy = enemy_manager_[intersection->entity]; enemy)
+                        {
+                            enemy->hit(bullet_ray, *intersection);
+                        }
+                        break;
+                    }
+                    case PROP:
+                    {
+                        rb->apply_impulse(bullet_ray.direction * 3.0f, intersection->position);
+                        break;
+                    }
+                    default:
+                    {
+                        scene_->add_decal(
+                            {intersection->position,
+                             {0.05f, 0.01f, 0.05f},
+                             Quaternion{{0.0f, 1.0f, 0.0f}, intersection->normal} *
+                                 Quaternion{
+                                     {0.0f, 1.0f, 0.0f}, random::rand_real(0.0f, 2.0f * std::numbers::pi_v<float>)}},
+                            random::rand_element(textures));
+                        break;
                     }
                 }
 
@@ -593,50 +752,24 @@ auto Game::update() -> bool
         }
     }
 
-    if (const auto gun_ray_intersection = ps.cast_ray({fire_cone.origin, fire_cone.extent}); gun_ray_intersection)
-    {
-        if (gun_ray_intersection->distance <= max_distance)
-        {
-            fire_cone_colour = colours::yellow;
+    enemy_manager_.update(delta_);
 
-            const auto rb = ps[gun_ray_intersection->body];
-            if (rb && rb->object_layer() == ObjectLayer::ENEMIES)
+    const auto dead_enemies = enemy_manager_.yield_dead_enemies();
+    for ([[maybe_unused]] const auto enemy_handle : dead_enemies)
+    {
+        // enemy_manager_.despawn(enemy_handle, *scene_);
+
+        for (auto i = 0; i < 1; i++)
+        {
+            auto enemy_transform =
+                Transform{{random::rand_real(-30.0f, 30.0f), 2.0f, random::rand_real(-30.0f, 30.0f)}, {1.0f}, {}};
+
+            while (Vector3::distance(enemy_transform.position, player_actor_->transform().position) < 5.0f)
             {
-                fire_cone_colour = colours::red;
+                enemy_transform.position = {random::rand_real(-30.0f, 30.0f), 2.0f, random::rand_real(-30.0f, 30.0f)};
             }
 
-            fire_cone.extent = Vector3::normalise(fire_cone.extent) * Vector3{gun_ray_intersection->distance * 0.99f};
-            max_fire_cone.extent = fire_cone.extent;
-        }
-    }
-
-    dl.push_cone(fire_cone, fire_cone_colour, true, DebugLayerType::DEFAULT);
-    dl.push_cone(fire_cone, fire_cone_colour, false, DebugLayerType::DEBUG);
-    dl.push_cone(max_fire_cone, colours::magenta, true, DebugLayerType::DEFAULT);
-    dl.push_cone(max_fire_cone, colours::magenta, false, DebugLayerType::DEBUG);
-
-    if (!debug_mode_)
-    {
-        enemy_manager_.update(delta_);
-
-        const auto dead_enemies = enemy_manager_.yield_dead_enemies();
-        for (const auto enemy_handle : dead_enemies)
-        {
-            enemy_manager_.despawn(enemy_handle, *scene_);
-
-            for (auto i = 0; i < 1; i++)
-            {
-                auto enemy_transform = Transform{
-                    {random::rand_real(-30.0f, 30.0f), 2.0f, random::rand_real(-30.0f, 30.0f)}, {0.5f, 2.0f, 0.5f}, {}};
-
-                while (Vector3::distance(enemy_transform.position, player_actor_->transform().position) < 5.0f)
-                {
-                    enemy_transform.position = {
-                        random::rand_real(-30.0f, 30.0f), 2.0f, random::rand_real(-30.0f, 30.0f)};
-                }
-
-                enemy_manager_.spawn(enemy_transform, 100.0f, player_actor_.get(), *scene_, window_);
-            }
+            enemy_manager_.spawn(enemy_transform, 100.0f, player_actor_.get(), *scene_, window_);
         }
     }
 
@@ -674,6 +807,8 @@ auto Game::frame_end() -> bool
 
     delta_ = std::chrono::duration_cast<Duration>(Clock::now() - start_time_);
     start_time_ = Clock::now();
+
+    service<DebugLayer>().clear();
 
     return true;
 }

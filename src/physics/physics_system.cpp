@@ -7,6 +7,7 @@
 #include <ranges>
 #include <string_view>
 
+#include "Jolt/Physics/Body/BodyLockMulti.h"
 #include "core/entity.h"
 #include "core/entity_manager.h"
 #include "core/service_locator.h"
@@ -33,25 +34,13 @@ struct HandlePair
     ufps::RigidBodyHandle body;
 };
 
-auto to_activation(ufps::BroadPhaseLayer layer) -> ::JPH::EActivation
+auto to_activation(ufps::MotionType layer) -> ::JPH::EActivation
 {
     switch (layer)
     {
-        using enum ufps::BroadPhaseLayer;
+        using enum ufps::MotionType;
         case STATIC: return ::JPH::EActivation::DontActivate;
         case DYNAMIC: return ::JPH::EActivation::Activate;
-    }
-
-    throw ufps::Exception("unknown layer type: {}", layer);
-}
-
-auto to_motion(ufps::BroadPhaseLayer layer) -> ::JPH::EMotionType
-{
-    switch (layer)
-    {
-        using enum ufps::BroadPhaseLayer;
-        case STATIC: return ::JPH::EMotionType::Static;
-        case DYNAMIC: return ::JPH::EMotionType::Dynamic;
     }
 
     throw ufps::Exception("unknown layer type: {}", layer);
@@ -60,11 +49,11 @@ auto to_motion(ufps::BroadPhaseLayer layer) -> ::JPH::EMotionType
 auto jolt_trace(const char *fmt, ...) -> void
 {
     auto list = ::va_list{};
-    ::va_start(list, fmt);
+    va_start(list, fmt);
 
     auto buffer = std::array<char, 1024zu>{};
     const auto write_count = ::vsnprintf(buffer.data(), sizeof(buffer), fmt, list);
-    ::va_end(list);
+    va_end(list);
 
     ufps::ensure(write_count > 0, "failed to jolt trace");
 
@@ -106,8 +95,8 @@ PhysicsSystem::PhysicsSystem(DebugRenderMode debug_render_mode)
 {
     constexpr auto max_bodies = 4096u;
     constexpr auto num_body_mutexes = 0u;
-    constexpr auto max_body_pairs = 1024u;
-    constexpr auto max_contact_constraints = 1024u;
+    constexpr auto max_body_pairs = 10240u;
+    constexpr auto max_contact_constraints = 10240u;
 
     physics_system_.Init(
         max_bodies,
@@ -125,8 +114,8 @@ PhysicsSystem::PhysicsSystem(DebugRenderMode debug_render_mode)
 auto PhysicsSystem::create_box(
     const AABB &aabb,
     const Vector3 &position,
-    BroadPhaseLayer broad_phase_layer,
     ObjectLayer object_layer,
+    MotionType motion_type,
     EntityHandle entity) -> RigidBodyHandle
 {
     const auto half_extents =
@@ -143,18 +132,19 @@ auto PhysicsSystem::create_box(
 
     const auto &box = box_result.Get();
 
-    const auto body_settings = ::JPH::BodyCreationSettings{
+    auto body_settings = ::JPH::BodyCreationSettings{
         box,
         to_jolt(position),
         ::JPH::Quat::sIdentity(),
-        to_motion(broad_phase_layer),
+        to_jolt(motion_type),
         static_cast<::JPH::ObjectLayer>(object_layer)};
+    body_settings.mAllowDynamicOrKinematic = true;
     auto &interface = physics_system_.GetBodyInterface();
 
-    const auto body_id = interface.CreateAndAddBody(body_settings, to_activation(broad_phase_layer));
+    const auto body_id = interface.CreateAndAddBody(body_settings, to_activation(motion_type));
     contract_assert(!body_id.IsInvalid());
 
-    auto rb = rigid_bodies_.emplace(body_id, std::addressof(interface), broad_phase_layer, object_layer);
+    auto rb = rigid_bodies_.emplace(body_id, std::addressof(interface), object_layer, motion_type);
 
     static_assert(sizeof(HandlePair) == sizeof(std::uint64_t));
 
@@ -168,10 +158,8 @@ auto PhysicsSystem::create_box(
     return rb;
 }
 
-auto PhysicsSystem::create_meshes(
-    BroadPhaseLayer broad_phase_layer,
-    ObjectLayer object_layer,
-    EntityHandle entity_handle) -> std::vector<RigidBodyHandle>
+auto PhysicsSystem::create_meshes(ObjectLayer object_layer, MotionType motion_type, EntityHandle entity_handle)
+    -> std::vector<RigidBodyHandle>
 {
     auto handles = std::vector<RigidBodyHandle>();
 
@@ -224,14 +212,14 @@ auto PhysicsSystem::create_meshes(
             shape,
             to_jolt(entity->transform().position),
             ::JPH::Quat::sIdentity(),
-            to_motion(broad_phase_layer),
+            to_jolt(motion_type),
             static_cast<::JPH::ObjectLayer>(object_layer)};
         auto &interface = physics_system_.GetBodyInterface();
 
-        const auto body_id = interface.CreateAndAddBody(body_settings, to_activation(broad_phase_layer));
+        const auto body_id = interface.CreateAndAddBody(body_settings, to_activation(motion_type));
         contract_assert(!body_id.IsInvalid());
 
-        auto rb = rigid_bodies_.emplace(body_id, std::addressof(interface), broad_phase_layer, object_layer);
+        auto rb = rigid_bodies_.emplace(body_id, std::addressof(interface), object_layer, motion_type);
 
         static_assert(sizeof(HandlePair) == sizeof(std::uint64_t));
 
@@ -249,12 +237,48 @@ auto PhysicsSystem::create_meshes(
 auto PhysicsSystem::create_rigid_body(const RigidBody::Description &description, EntityHandle entity) -> RigidBodyHandle
 {
     const auto transform = Transform{description.local_transform};
-    const auto handle = create_box(
-        {{-1.0f}, {1.0f}}, transform.position, description.broad_phase_layer, description.object_layer, entity);
+    const auto handle =
+        create_box({{-1.0f}, {1.0f}}, transform.position, description.object_layer, description.motion_type, entity);
 
     rigid_bodies_[handle]->set_local_transform(transform);
 
     return handle;
+}
+
+auto PhysicsSystem::create_constraint(RigidBodyHandle rb1_handle, RigidBodyHandle rb2_handle, const Vector3 &anchor)
+    -> ConstraintHandle
+{
+    const auto rb1 = (*this)[rb1_handle];
+    contract_assert(rb1);
+
+    const auto rb2 = (*this)[rb2_handle];
+    contract_assert(rb2);
+
+    auto jolt_ids = std::array<::JPH::BodyID, 2zu>{rb1->native_handle(), rb2->native_handle()};
+
+    const auto &lock_interface = physics_system_.GetBodyLockInterface();
+    auto lock = ::JPH::BodyLockMultiWrite{lock_interface, std::ranges::data(jolt_ids), std::ranges::size(jolt_ids)};
+
+    if (auto *b1 = lock.GetBody(0); b1)
+    {
+        if (auto *b2 = lock.GetBody(1); b2)
+        {
+            auto settings = ::JPH::ConeConstraintSettings{};
+            settings.mHalfConeAngle = 0.75f;
+            settings.mSpace = ::JPH::EConstraintSpace::WorldSpace;
+            settings.mPoint1 = to_jolt(anchor);
+            settings.mPoint2 = to_jolt(anchor);
+
+            auto *constraint = settings.Create(*b1, *b2);
+            contract_assert(constraint);
+
+            physics_system_.AddConstraint(static_cast<::JPH::TwoBodyConstraint *>(constraint));
+
+            return constraints_.emplace(constraint);
+        }
+    }
+
+    return {};
 }
 
 auto PhysicsSystem::remove(RigidBodyHandle handle) -> void
@@ -309,15 +333,66 @@ auto PhysicsSystem::update() -> void
     physics_system_.Update(1.0f / 60.f, 1, &temp_allocator_, &job_system_);
 }
 
-auto PhysicsSystem::draw_debug(const Vector3 &position) -> void
+auto PhysicsSystem::draw_debug(const Vector3 &position, bool debug_mode) -> void
 {
+    auto &dl = service<DebugLayer>();
+
+    const auto should_draw = [&](DebugType type)
+    {
+        const auto layer_type = dl.layer_type(type);
+
+        switch (layer_type)
+        {
+            using enum DebugLayerType;
+
+            case NONE: return false;
+            case ALL: return true;
+            case DEFAULT: return debug_mode == false;
+            case DEBUG: return debug_mode == true;
+        }
+
+        return false;
+    };
+
     if (debug_renderer_)
     {
         debug_renderer_->SetCameraPos(to_jolt(position));
 
         static const auto settings = ::JPH::BodyManager::DrawSettings{};
-        physics_system_.DrawBodies(
-            settings, std::addressof(*debug_renderer_), std::addressof(ignore_layer_draw_filter_));
+
+        if (should_draw(DebugType::PHYSICS))
+        {
+            auto filter = SelectLayerDrawFilter{ObjectLayer::WORLD_COLLIDERS};
+            debug_renderer_->debug_type = DebugType::PHYSICS;
+            physics_system_.DrawBodies(settings, std::addressof(*debug_renderer_), std::addressof(filter));
+        }
+
+        if (should_draw(DebugType::CHARACTER_CONTROLLER))
+        {
+            auto filter = SelectLayerDrawFilter{ObjectLayer::CHARACTER_CONTROLLER};
+            debug_renderer_->debug_type = DebugType::CHARACTER_CONTROLLER;
+            physics_system_.DrawBodies(settings, std::addressof(*debug_renderer_), std::addressof(filter));
+        }
+
+        if (should_draw(DebugType::HIT_BOX))
+        {
+            auto filter = SelectLayerDrawFilter{ObjectLayer::HIT_BOX};
+            debug_renderer_->debug_type = DebugType::HIT_BOX;
+            physics_system_.DrawBodies(settings, std::addressof(*debug_renderer_), std::addressof(filter));
+        }
+
+        if (should_draw(DebugType::PROP))
+        {
+            auto filter = SelectLayerDrawFilter{ObjectLayer::PROP};
+            debug_renderer_->debug_type = DebugType::PROP;
+            physics_system_.DrawBodies(settings, std::addressof(*debug_renderer_), std::addressof(filter));
+        }
+
+        if (should_draw(DebugType::CONSTRAINTS))
+        {
+            debug_renderer_->debug_type = DebugType::CONSTRAINTS;
+            physics_system_.DrawConstraints(std::addressof(*debug_renderer_));
+        }
 
         for (auto &controller : character_controllers_.data())
         {
@@ -390,5 +465,4 @@ auto PhysicsSystem::sweep(const Vector3 &start, const Vector3 &end, float sphere
 
     return collector.HadHit();
 }
-
 }

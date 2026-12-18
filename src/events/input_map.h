@@ -57,7 +57,8 @@ class InputMap
     constexpr InputMap()
         : delta_x{}
         , delta_y{}
-        , mouse_down{false}
+        , left_mouse_down{false}
+        , right_mouse_down{false}
         , map_{}
     {
     }
@@ -89,7 +90,9 @@ class InputMap
 
     float delta_y;
 
-    bool mouse_down;
+    bool left_mouse_down;
+
+    bool right_mouse_down;
 
   private:
     std::bitset<impl::size()> map_;

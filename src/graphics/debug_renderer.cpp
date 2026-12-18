@@ -6,6 +6,7 @@
 #include <cstring>
 #include <format>
 #include <fstream>
+#include <functional>
 #include <memory>
 #include <meta>
 #include <optional>
@@ -22,6 +23,7 @@
 #include <backends/imgui_impl_win32.h>
 #include <windows.h>
 
+#include "animation/skeleton_manager.h"
 #include "core/camera_manager.h"
 #include "core/entity_manager.h"
 #include "core/light_manager.h"
@@ -143,6 +145,7 @@ DebugRenderer::DebugRenderer(const Window &window, PlayerActor &player_actor)
     , selected_{std::monostate{}}
     , highlight_render_entity_{}
     , player_actor_{player_actor}
+    , update_game_{}
 {
     IMGUI_CHECKVERSION();
     ::ImGui::CreateContext();
@@ -198,31 +201,31 @@ auto DebugRenderer::post_render(Scene &scene, const Camera &camera) -> void
 
             const auto colour = e == highlight_render_entity_ ? colours::magenta : Colour{0.0f, 0.2f, 0.0f};
 
-            dl.push_aabb(render_entity->aabb(), entity->transform(), colour);
+            dl.push_aabb(render_entity->aabb(), entity->transform(), colour, DebugType::ENTITY);
         }
 
         const auto colour = selected_entity == highlight_entity_ ? colours::magenta : colours::green;
-        dl.push_aabb(entity->aabb(), entity->transform(), colour);
+        dl.push_aabb(entity->aabb(), entity->transform(), colour, DebugType::ENTITY);
     }
 
     if (highlight_entity_)
     {
         auto entity = em[highlight_entity_];
         contract_assert(entity);
-        dl.push_aabb(entity->aabb(), entity->transform(), colours::magenta);
+        dl.push_aabb(entity->aabb(), entity->transform(), colours::magenta, DebugType::ENTITY);
     }
 
     if (highlight_rigid_body_)
     {
         const auto rb = ps[highlight_rigid_body_];
         contract_assert(rb);
-        dl.push_aabb({.min = {-1.0f}, .max = {1.0f}}, rb->transform(), colours::magenta);
+        dl.push_aabb({.min = {-1.0f}, .max = {1.0f}}, rb->transform(), colours::magenta, DebugType::PHYSICS);
     }
 
     for (const auto &light : lm.data())
     {
         const auto light_transform = Transform{light.position, {debug_light_scale}, {}};
-        dl.push_cube(light_transform, light.colour);
+        dl.push_cube(light_transform, light.colour, DebugType::LIGHT);
     }
 
     for (const auto entity_handle : scene.all_entities())
@@ -239,15 +242,15 @@ auto DebugRenderer::post_render(Scene &scene, const Camera &camera) -> void
         }
 
         const auto light_transform = Transform{entity->transform().position, {debug_light_scale / 4.0f}, {}};
-        dl.push_cube(light_transform, colours::yellow);
+        dl.push_cube(light_transform, colours::yellow, DebugType::LIGHT);
 
         const auto camera = cm[entity->camera()];
         if (camera)
         {
             const auto camera_transform =
                 Transform{camera->transform().position, {debug_light_scale / 4.0f}, camera->transform().rotation};
-            dl.push_cube(camera_transform, colours::azure);
-            dl.push_frustrum(*camera, colours::azure);
+            dl.push_cube(camera_transform, colours::azure, DebugType::CAMERA);
+            dl.push_frustrum(*camera, colours::azure, DebugType::CAMERA);
         }
     }
 
@@ -275,6 +278,7 @@ auto DebugRenderer::post_render(Scene &scene, const Camera &camera) -> void
     draw_inspector(scene);
     draw_gizmo(scene, camera);
     draw_player_info();
+    draw_debug_controls();
 
     static auto first = false;
     if (!first)
@@ -375,7 +379,8 @@ auto DebugRenderer::post_render(Scene &scene, const Camera &camera) -> void
 auto DebugRenderer::add_mouse_event(const MouseButtonEvent &evt) -> void
 {
     auto &io = ::ImGui::GetIO();
-    io.AddMouseButtonEvent(0, evt.state() == MouseButtonState::DOWN);
+    const auto imgui_mouse_button = evt.button() == MouseButton::LEFT ? 0 : 1;
+    io.AddMouseButtonEvent(imgui_mouse_button, evt.state() == MouseButtonState::DOWN);
 
     if (!io.WantCaptureMouse)
     {
@@ -419,6 +424,11 @@ auto DebugRenderer::set_enabled(bool enabled) -> void
 {
     enabled_ = enabled;
     enable_post_processing_ = !enabled_;
+}
+
+auto DebugRenderer::set_update_game_flag(bool *update_game) -> void
+{
+    update_game_ = update_game;
 }
 
 auto DebugRenderer::draw_post_processing_window(Scene &scene) -> void
@@ -541,6 +551,11 @@ auto DebugRenderer::draw_scene(Scene &scene, const Camera &camera) -> void
         {
             gravity.y = gravity_y;
             ps.set_gravity(gravity);
+        }
+
+        if (update_game_)
+        {
+            ::ImGui::Checkbox("Run game", update_game_);
         }
 
         if (::ImGui::Button("Add Entity"))
@@ -812,8 +827,14 @@ auto DebugRenderer::draw_inspector(Scene &scene) -> void
     {
         ::ImGui::Begin("Inspector");
 
-        const auto &[em, rem, ps, tm, lm, cm] =
-            services<EntityManager, RenderEntityManager, PhysicsSystem, TextureManager, LightManager, CameraManager>();
+        const auto &[em, rem, ps, tm, lm, cm, sm] = services<
+            EntityManager,
+            RenderEntityManager,
+            PhysicsSystem,
+            TextureManager,
+            LightManager,
+            CameraManager,
+            SkeletonManager>();
 
         if (auto *selected_entity = std::get_if<EntityHandle>(&selected_))
         {
@@ -1021,6 +1042,38 @@ auto DebugRenderer::draw_inspector(Scene &scene) -> void
                             ::ImVec2(0.0f, 1.0f),
                             ::ImVec2(1.0f, 0.0f));
 
+                        if (const auto skeleton = sm[render_entity->skeleton_handle()]; skeleton)
+                        {
+                            const auto nodes = skeleton->nodes();
+
+                            auto populate_children = std::copyable_function<void(std::size_t)>{};
+                            populate_children = [&](const std::size_t parent_index)
+                            {
+                                static const auto base_flags = ::ImGuiTreeNodeFlags_DrawLinesFull;
+
+                                if (::ImGui::TreeNodeEx(nodes[parent_index].name.c_str(), base_flags))
+                                {
+                                    auto children =
+                                        std::views::enumerate(nodes) |
+                                        std::views::filter([&](const auto &e)
+                                                           { return std::get<1>(e).parent == parent_index; });
+
+                                    for (const auto &[index, _] : children)
+                                    {
+                                        populate_children(index);
+                                    }
+
+                                    ::ImGui::TreePop();
+                                }
+                            };
+
+                            populate_children(0zu);
+                        }
+                        else
+                        {
+                            ::ImGui::Text("No Skeleton");
+                        }
+
                         ::ImGui::PopID();
                     }
 
@@ -1043,8 +1096,8 @@ auto DebugRenderer::draw_inspector(Scene &scene) -> void
                 const auto body = ps.create_box(
                     {{-1.0f}, {1.0f}},
                     entity->transform().position,
-                    BroadPhaseLayer::STATIC,
                     ObjectLayer::WORLD_COLLIDERS,
+                    MotionType::STATIC,
                     *selected_entity);
                 entity->add_rigid_body(body);
                 selected_ = body;
@@ -1525,6 +1578,60 @@ auto DebugRenderer::draw_player_info() -> void
         if (create_debug_controller("jump_strength", jump_strength))
         {
             player_actor_.set_jump_strength(jump_strength);
+        }
+
+        ::ImGui::PopID();
+    }
+
+    ::ImGui::End();
+}
+
+auto DebugRenderer::draw_debug_controls() -> void
+{
+    const auto &[dl] = services<DebugLayer>();
+
+    if (::ImGui::Begin("Debug Controls"))
+    {
+        ::ImGui::PushID("debug_contols");
+
+        template for (constexpr auto type : std::define_static_array(std::meta::enumerators_of(^^DebugType)))
+        {
+            const auto layer_type = dl.layer_type([:type:]);
+
+            const auto label = std::string{std::meta::display_string_of(type)};
+            ::ImGui::PushID(label.c_str());
+
+            ::ImGui::Text(label.c_str());
+            ::ImGui::SameLine();
+
+            auto is_default = layer_type == DebugLayerType::DEFAULT || layer_type == DebugLayerType::ALL;
+            ::ImGui::Checkbox("default", &is_default);
+
+            ::ImGui::SameLine();
+
+            auto is_debug = layer_type == DebugLayerType::DEBUG || layer_type == DebugLayerType::ALL;
+            ::ImGui::Checkbox("debug", &is_debug);
+
+            auto new_layer_type = DebugLayerType::NONE;
+            if (is_default && is_debug)
+            {
+                new_layer_type = DebugLayerType::ALL;
+            }
+            else if (is_default)
+            {
+                new_layer_type = DebugLayerType::DEFAULT;
+            }
+            else if (is_debug)
+            {
+                new_layer_type = DebugLayerType::DEBUG;
+            }
+
+            if (new_layer_type != layer_type)
+            {
+                dl.set_layer_type([:type:], new_layer_type);
+            }
+
+            ::ImGui::PopID();
         }
 
         ::ImGui::PopID();

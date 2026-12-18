@@ -16,6 +16,7 @@
 #include <Jolt/Core/JobSystem.h>
 #include <Jolt/Core/JobSystemThreadPool.h>
 #include <Jolt/Core/Memory.h>
+#include <Jolt/Core/Mutex.h>
 #include <Jolt/Core/Reference.h>
 #include <Jolt/Core/TempAllocator.h>
 #include <Jolt/Math/Float3.h>
@@ -28,6 +29,7 @@
 #include <Jolt/Physics/Body/BodyID.h>
 #include <Jolt/Physics/Body/BodyInterface.h>
 #include <Jolt/Physics/Body/BodyLock.h>
+#include <Jolt/Physics/Body/BodyLockMulti.h>
 #include <Jolt/Physics/Body/MotionType.h>
 #include <Jolt/Physics/Character/Character.h>
 #include <Jolt/Physics/Character/CharacterVirtual.h>
@@ -46,6 +48,8 @@
 #include <Jolt/Physics/Collision/Shape/Shape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
 #include <Jolt/Physics/Collision/ShapeCast.h>
+#include <Jolt/Physics/Constraints/ConeConstraint.h>
+#include <Jolt/Physics/Constraints/TwoBodyConstraint.h>
 #include <Jolt/Physics/EActivation.h>
 #include <Jolt/Physics/PhysicsSettings.h>
 #include <Jolt/Physics/PhysicsSystem.h>
@@ -60,6 +64,8 @@
 #include "maths/quaternion.h"
 #include "maths/ray.h"
 #include "maths/vector3.h"
+#include "physics_layers.h"
+#include "utils/formatter.h"
 
 namespace ufps
 {
@@ -97,6 +103,18 @@ constexpr auto to_jolt(Quaternion q) -> ::JPH::Quat
 constexpr auto to_jolt(const Ray &ray, float distance = 600.0f) -> ::JPH::RRayCast
 {
     return {to_jolt(ray.origin), to_jolt(ray.direction * distance)};
+}
+
+constexpr auto to_jolt(MotionType layer) -> ::JPH::EMotionType
+{
+    switch (layer)
+    {
+        using enum MotionType;
+        case STATIC: return ::JPH::EMotionType::Static;
+        case DYNAMIC: return ::JPH::EMotionType::Dynamic;
+    }
+
+    throw Exception("unknown layer type: {}", layer);
 }
 
 }

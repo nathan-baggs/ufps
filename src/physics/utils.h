@@ -33,8 +33,9 @@ class SimpleBroadPhaseLayer : public ::JPH::BroadPhaseLayerInterface
             case WORLD_COLLIDERS: [[fallthrough]];
             case LEVEL_GEOMETRY:
                 return ::JPH::BroadPhaseLayer{static_cast<::JPH::BroadPhaseLayer::Type>(BroadPhaseLayer::STATIC)};
-            case PLAYER: [[fallthrough]];
-            case ENEMIES:
+            case CHARACTER_CONTROLLER: [[fallthrough]];
+            case HIT_BOX:
+            case PROP:
                 return ::JPH::BroadPhaseLayer{static_cast<::JPH::BroadPhaseLayer::Type>(BroadPhaseLayer::DYNAMIC)};
         }
 
@@ -57,8 +58,9 @@ class SimpleObjectVsBroadPhaseLayerFilter : public ::JPH::ObjectVsBroadPhaseLaye
 
             case WORLD_COLLIDERS: return true;
             case LEVEL_GEOMETRY: return false;
-            case PLAYER: return true;
-            case ENEMIES: return false;
+            case CHARACTER_CONTROLLER: return true;
+            case HIT_BOX: return false;
+            case PROP: return true;
         }
 
         throw Exception("unknown object layer: {}", layer1);
@@ -78,6 +80,11 @@ class SimpleObjectLayerPairFilter : public ::JPH::ObjectLayerPairFilter
             return false;
         }
 
+        if (object_layer1 == object_layer2 && object_layer1 == ObjectLayer::PROP)
+        {
+            return true;
+        }
+
         return object_layer1 != object_layer2;
     }
 };
@@ -89,7 +96,8 @@ class CastRayObjectLayerFilter : public ::JPH::ObjectLayerFilter
     {
         const auto object_layer = ObjectLayer{layer};
 
-        return object_layer == ObjectLayer::LEVEL_GEOMETRY || object_layer == ObjectLayer::ENEMIES;
+        return object_layer == ObjectLayer::LEVEL_GEOMETRY || object_layer == ObjectLayer::HIT_BOX ||
+               object_layer == ObjectLayer::PROP;
     }
 };
 
@@ -110,6 +118,23 @@ class IgnoreLayerDrawFilter : public ::JPH::BodyDrawFilter
     ::JPH::ObjectLayer object_layer_;
 };
 
+class SelectLayerDrawFilter : public ::JPH::BodyDrawFilter
+{
+  public:
+    SelectLayerDrawFilter(ObjectLayer object_layer)
+        : object_layer_{static_cast<::JPH::ObjectLayer>(object_layer)}
+    {
+    }
+
+    auto ShouldDraw(const ::JPH::Body &body) const -> bool override
+    {
+        return body.GetObjectLayer() == object_layer_;
+    }
+
+  private:
+    ::JPH::ObjectLayer object_layer_;
+};
+
 class CharacterControllerCollisionObjectLayer : public ::JPH::ObjectLayerFilter
 {
   public:
@@ -117,7 +142,7 @@ class CharacterControllerCollisionObjectLayer : public ::JPH::ObjectLayerFilter
     {
         const auto object_layer = ObjectLayer{layer};
 
-        return object_layer != ObjectLayer::LEVEL_GEOMETRY && object_layer != ObjectLayer::ENEMIES;
+        return object_layer != ObjectLayer::LEVEL_GEOMETRY && object_layer != ObjectLayer::HIT_BOX;
     }
 };
 

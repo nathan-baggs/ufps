@@ -32,6 +32,14 @@ constexpr const std::uint8_t texture_manifest_yaml[] = {
 #embed "../../build/build_assets/configs/texture_manifest.yaml"
 };
 
+constexpr const std::uint8_t skeleton_data_bin[] = {
+#embed "../../build/build_assets/blobs/skeleton_data.bin"
+};
+
+constexpr const std::uint8_t skeleton_manifest_yaml[] = {
+#embed "../../build/build_assets/configs/skeleton_manifest.yaml"
+};
+
 constexpr const std::uint8_t average_luminance_comp[] = {
 #embed "../../assets/shaders/average_luminance.comp"
 };
@@ -197,11 +205,13 @@ EmbeddedResourceLoader::EmbeddedResourceLoader()
 {
     lookup_ = {
         {"blobs\\index_data.bin", std::span{index_data_bin, sizeof(index_data_bin)}},
+        {"blobs\\skeleton_data.bin", std::span{skeleton_data_bin, sizeof(skeleton_data_bin)}},
         {"blobs\\texture_data.bin", std::span{texture_data_bin, sizeof(texture_data_bin)}},
         {"blobs\\vertex_data.bin", std::span{vertex_data_bin, sizeof(vertex_data_bin)}},
         {"configs\\model_manifest.yaml", std::span{model_manifest_yaml, sizeof(model_manifest_yaml)}},
         {"configs\\scene.yaml", std::span{scene_config, sizeof(scene_config)}},
         {"configs\\gun.yaml", std::span{gun_config, sizeof(gun_config)}},
+        {"configs\\skeleton_manifest.yaml", std::span{skeleton_manifest_yaml, sizeof(skeleton_manifest_yaml)}},
         {"configs\\texture_manifest.yaml", std::span{texture_manifest_yaml, sizeof(texture_manifest_yaml)}},
         {"shaders\\average_luminance.comp", std::span{average_luminance_comp, sizeof(average_luminance_comp)}},
         {"shaders\\debug_light.frag", std::span{debug_light_frag, sizeof(debug_light_frag)}},

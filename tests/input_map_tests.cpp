@@ -76,3 +76,24 @@ TEST(input_map, key_down_multi)
         }
     }
 }
+
+TEST(input_map, is_any_set)
+{
+    auto im = ufps::InputMap{};
+    const auto keys = std::set{ufps::Key::A, ufps::Key::ESC, ufps::Key::X};
+
+    for (const auto key : keys)
+    {
+        im.set(ufps::KeyEvent{key, ufps::KeyState::DOWN});
+
+        ASSERT_TRUE(im[key]);
+        ASSERT_TRUE(im.is_set(key));
+    }
+
+    ASSERT_TRUE((im.is_any_set<ufps::Key::A, ufps::Key::ESC, ufps::Key::X>()));
+    ASSERT_TRUE(im.is_any_set<ufps::Key::A>());
+    ASSERT_TRUE(im.is_any_set<ufps::Key::ESC>());
+    ASSERT_TRUE(im.is_any_set<ufps::Key::X>());
+    ASSERT_TRUE((im.is_any_set<ufps::Key::X, ufps::Key::Z>()));
+    ASSERT_FALSE(im.is_any_set<ufps::Key::Z>());
+}

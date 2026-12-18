@@ -11,16 +11,16 @@ namespace ufps
 RigidBody::RigidBody(
     ::JPH::BodyID body_id,
     ::JPH::BodyInterface *body_interface,
-    BroadPhaseLayer broad_phase_layer,
-    ObjectLayer object_layer)
+    ObjectLayer object_layer,
+    MotionType motion_type)
     : body_id_{body_id}
     , body_interface_{body_interface}
     , original_shape_{body_interface_->GetShape(body_id_)}
     , local_transform_{{}, {1.0f}, {}}
     , parent_transform_{{}, {1.0f}, {}}
     , applied_scale_{1.0f}
-    , broad_phase_layer_{broad_phase_layer}
     , object_layer_{object_layer}
+    , motion_type_{motion_type}
 {
 }
 
@@ -54,13 +54,23 @@ auto RigidBody::set_parent_transform(const Transform &transform) -> void
     update_transforms(local_transform_, transform);
 }
 
+auto RigidBody::warp(const Vector3 &position) -> void
+{
+    body_interface_->SetPosition(body_id_, to_jolt(position), ::JPH::EActivation::Activate);
+}
+
+auto RigidBody::apply_impulse(const Vector3 &impulse, const Vector3 &point) -> void
+{
+    body_interface_->AddImpulse(body_id_, to_jolt(impulse), to_jolt(point));
+}
+
 auto RigidBody::description() const -> Description
 {
     return {
         .local_transform = local_transform_,
         .applied_scale = applied_scale_,
-        .broad_phase_layer = broad_phase_layer_,
         .object_layer = object_layer_,
+        .motion_type = motion_type_,
     };
 }
 
@@ -77,6 +87,20 @@ auto RigidBody::user_data() const -> std::uint64_t
 auto RigidBody::object_layer() const -> ObjectLayer
 {
     return object_layer_;
+}
+
+auto RigidBody::motion_type() const -> MotionType
+{
+    return motion_type_;
+}
+
+auto RigidBody::set_state(ObjectLayer object_layer, MotionType motion_type) -> void
+{
+    object_layer_ = object_layer;
+    motion_type_ = motion_type;
+
+    body_interface_->SetObjectLayer(body_id_, static_cast<::JPH::ObjectLayer>(object_layer));
+    body_interface_->SetMotionType(body_id_, to_jolt(motion_type), ::JPH::EActivation::Activate);
 }
 
 auto RigidBody::update_transforms(const Transform &local, const Transform &parent) -> void
